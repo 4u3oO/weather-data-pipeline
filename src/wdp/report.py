@@ -490,13 +490,14 @@ def build_practice_blocks(ctx: Ctx) -> list[tuple[str, Any]]:
     b(("subtitle", "基于 Web 的气象数据可视化分析系统——多源气象数据前置处理与数据仓库构建"))
     b(("meta", "姓名：柯宇昊　班级：数科 2 班　学号：202325330205　日期：2026 年 12 月 23 日"))
     b(("h2", "摘要"))
-    b(("p", f"本实践围绕毕业设计《基于 Web 的气象数据可视化分析系统的设计与实现》的前置数据处理阶段展开。针对气象数据来源分散、编码异构、缺测与质控标记不规范等问题，采用 Python 独立完成 NOAA ISD 逐时地面观测（2015–2024 年，300 个站点，2999 个原始文件约 4.74 GB，解析 {_fmt_int(totals.get('rows_parsed'))} 行）与 GHCN-Daily 辅助源（175 个匹配站，{_fmt_int(ghcn.get('rows'))} 行日值）的采集、探查、清洗、标准化、数据仓库建模与 ADS 预聚合。去重后形成 {_fmt_int(rows)} 行标准化观测明细，按“DIM/DWD/DWS/ADS”四层落入 MySQL（DWD 按北京时间年度 RANGE 分区）并写入 Redis 预聚合缓存（{redis.get('keys_written')} 个键，TTL 24 小时）。清洗后气温、露点、相对湿度、风速、能见度有效率分别为 {pct('temp_c')}、{pct('dew_c')}、{pct('rh_pct')}、{pct('wind_speed_ms')}、{pct('vis_km')}，气压为 {pct('slp_hpa')}；降水以 GHCN-Daily PRCP 为主口径。统计结果经 DuckDB SQL 与 pandas/numpy 交叉校验（{val.get('checks')} 项，最大绝对差 {val.get('max_abs_diff'):.2e}）。针对长序列渲染，对 LTTB 抽样开展阈值—误差实验：365 点时平均相对误差 {lttb.get('threshold_curve', {}).get('365', {}).get('rel_rmse_vs_range_mean', 0.0694) * 100:.2f}%，提高至 2000 点后降至 {lttb.get('relative_rmse_vs_range_mean', 0) * 100:.2f}%（P95 {lttb.get('relative_rmse_vs_range_p95', 0) * 100:.2f}%），并将默认阈值配置为 2000。实践同时记录实际数据规模、气压有效率与抽样误差等未达预期的指标及原因，形成可复现的代码仓库、质量报告、接口样例与复现说明。"))
+    b(("p", f"本实践围绕毕业设计《基于 Web 的气象数据可视化分析系统的设计与实现》的前置数据处理阶段展开。针对气象数据来源分散、编码异构、缺测与质控标记不规范等问题，采用 Python 独立完成 NOAA ISD 逐时地面观测（2015–2024 年，300 个站点，2999 个原始文件约 4.74 GB，解析 {_fmt_int(totals.get('rows_parsed'))} 行）与 GHCN-Daily 辅助源（175 个匹配站，{_fmt_int(ghcn.get('rows'))} 行日值）的采集、探查、清洗、标准化、数据仓库建模与 ADS 预聚合。去重后形成 {_fmt_int(rows)} 行标准化观测明细，按“DIM/DWD/DWS/ADS”四层落入 MySQL（DWD 按北京时间年度 RANGE 分区）并写入 Redis 预聚合缓存（{redis.get('keys_written')} 个键，TTL 24 小时）。清洗后气温、露点、相对湿度、风速、能见度有效率分别为 {pct('temp_c')}、{pct('dew_c')}、{pct('rh_pct')}、{pct('wind_speed_ms')}、{pct('vis_km')}，气压为 {pct('slp_hpa')}；降水以 GHCN-Daily PRCP 为主口径。统计结果经 DuckDB SQL 与 pandas/numpy 交叉校验（{val.get('checks')} 项，最大绝对差 {val.get('max_abs_diff'):.2e}）。针对长序列渲染，对 LTTB 抽样开展阈值—误差实验：365 点时平均相对误差 {lttb.get('threshold_curve', {}).get('365', {}).get('rel_rmse_vs_range_mean', 0.0694) * 100:.2f}%，提高至 2000 点后降至 {lttb.get('relative_rmse_vs_range_mean', 0) * 100:.2f}%（P95 {lttb.get('relative_rmse_vs_range_p95', 0) * 100:.2f}%），并将默认阈值配置为 2000。实践同时记录实际数据规模、气压有效率与抽样误差等未达预期的指标及原因，形成可复现的代码仓库、质量报告、接口样例与复现说明。在此基础上，将 ADS/DWS 与报告 JSON 汇总为约 808 KB 的单文件 HTML 可视化看板（7 个视图，原生 JavaScript + 内联 SVG，无外部依赖），通过无头浏览器完成 300 站地图筛选、6 个代表站画像、13 类极值切换与 7 个接口样例弹窗验证，并据此修正了站点年降水与全国趋势的展示口径。"))
 
     b(("h2", "1 任务背景与目标"))
     b(("p", "毕业设计拟实现一个基于 Spring Boot + Vue + ECharts + MySQL + Redis 的气象数据可视化分析系统。可视化与统计分析能否可信，取决于前置数据处理的规范性：原始 ISD 报文是逗号分隔的复合字段，包含质量码与哨兵值，且中国站存在报文重复、3/6 小时间隔、降水时段累计等特殊情况；气象要素的日/月/年汇总、极值与相关性若直接在原始表上计算，既慢又容易产生口径错误。"))
     b(("bullet", "读取《大数据应用综合实习II》课程说明与开题报告，明确以“数据维度”为重点，完成开题报告中的前置数据处理工作；"))
     b(("bullet", "构建可复现的 Python 数据流水线：采集 → 原始探查 → 清洗标准化 → GHCN 解析 → DWS/ADS 统计 → MySQL 入库 → Redis 缓存 → 报告与样例；"))
     b(("bullet", "遵循开题报告技术栈对数据库与分析结果的要求，产出与后端接口契约对齐的 ADS 表及数据字典、质控规则、统计口径文档；"))
+    b(("bullet", "在数据流水线与接口样例之上实现单文件 HTML 可视化看板（7 个视图），对 ADS/DWS 与统计口径进行端到端验证；"))
     b(("bullet", "按课程要求交付实践报告 PDF、代码仓库（含 README 部署运行说明）与 AI 辅助使用说明。"))
 
     b(("h2", "2 数据源与采集"))
@@ -578,7 +579,26 @@ def build_practice_blocks(ctx: Ctx) -> list[tuple[str, Any]]:
     b(("figure", ("figures/fig4_lttb_curve.png", "图6 LTTB 抽样点数—重构误差权衡曲线", 15.0)))
     b(("figure", ("figures/fig7_national_trend.png", "图7 全国站点年平均气温与年降水量变化（站点算术平均）", 15.0)))
 
-    b(("h2", "7 问题与反思"))
+    b(("h2", "7 前端可视化看板的设计与实现"))
+    b(("p", "为在 Spring Boot + Vue 系统开发前直观核验 ADS/DWS 与接口契约，本实践在数据流水线之外补充实现了一个单文件 HTML 可视化看板。构建脚本 scripts/build_dashboard.py 从数据根目录读取 ads 下 7 张 Parquet、dws_annual_station.parquet、reports 下的清洗/探查/LTTB/校验/入库 JSON、data/samples 下 7 个接口样例以及省级 GeoJSON；使用 shapely 对省界做 0.08° 容差简化并剔除南海诸岛示意面，按经度 72–136°E、纬度 17.5–54.5°N 与 35°N 余弦校正投影到 1000×706 的 SVG viewBox，预计算 300 个站点坐标；最终把数据、CSS、原生 JavaScript 与内联 SVG 写入 frontend/weather-dashboard.html（约 808 KB），无外部 CDN 或第三方图表库，使用 file:// 双击即可离线打开。"))
+    b(("p", "看板采用 hash 路由组织 7 个视图，围绕“全国—省域—单站—明细”的层次展开，主要功能与数据来源如下表所示。"))
+    b(("table", (["视图", "路由", "主要功能", "数据来源"], [
+        ["总览", "#/overview", "KPI：原始 12,174,997 行、清洗后 11,672,300 行、300 站/33 省级行政区、ADS 1,831,095 行；六阶段链路、清洗前后有效率、年度入库行数、数仓分层、数据源与交付物", "clean_metrics、profile_raw、mysql_load_report、ads_metrics 等报告 JSON"],
+        ["站点地图", "#/map", "300 站点散点与省界底图；年均温/年降水/湿度/风速/完整度 5 种着色；省份筛选、站名/城市/省份/编号搜索、悬停提示、代表站聚焦卡片、省域站点数 TOP10", "ads_map_station_point + dim_station + 省级 GeoJSON"],
+        ["单站画像", "#/station?id=", "站点完整度、月气候态（降水柱 + 气温线 + 湿度小图）、Pearson 相关矩阵（6 组有效要素对）、逐年变化、统计摘要、LTTB 2000 点日气温曲线（6 个代表站）", "ads_heatmap_station_month、ads_correlation、dws_annual_station、ads_stats_summary、ads_trend_sampled"],
+        ["全国趋势", "#/national", "多年均温 12.91℃、OLS 趋势 +0.72℃/10a、最暖 2024 年 13.61℃、最冷 2015 年 12.64℃、年均降水 856.5 mm（172 站）；省×月气候态热力图（33×12=396 格，气温/降水切换）与 TOP8", "ads_trend_series、ads_heatmap_station_month"],
+        ["极值榜单", "#/extremes", "13 个类别历史极值 TOP10，前三名领奖台与 4–10 名表格；示例：最高气温 48.5℃（TURPAN，2017-07-10）、最大日降水 374.9 mm（JI'AN，2020-07-09）", "ads_extremes + dim_station"],
+        ["数据质量", "#/quality", "清洗前后有效率双条、字段级插补量、LTTB 阈值—误差曲线与悬停提示、7 条质控/插补规则、5 项已知局限、交叉校验与运行状态", "clean_metrics、lttb_metrics、stats_validation、mysql_load_report、redis_load"],
+        ["接口与交付", "#/api", "8 个 ADS 接口与 7 个 JSON 样例（弹窗查看并复制）、Redis 键规范与 3335 键/86400 s、MySQL 12 表行数、8 项交付物清单", "data/samples、mysql_load_report、redis_load、dim_station"],
+    ])))
+    b(("figure", ("figures/fig8_dashboard_overview.png", "图8 可视化看板总览：核心指标、六阶段加工链路、清洗有效率与数仓分层", 15.0)))
+    b(("p", "看板联调暴露并修正了两处统计展示口径问题：其一，ads_map_station_point.precip_total_mm 是 2015–2024 年十年累计降水，直接标注为“年降水量”会使杭州萧山显示 17,545.7 mm；看板改为按 dws_annual_station 中各站非空年份的年降水求均值，萧山站修正为 1,755 mm，全国 172 个有降水站点的多年平均与统计章节一致（856.5 mm）。其二，全国年均温趋势若先对年度均值四舍五入到两位小数再做 OLS，斜率为 +0.73℃/10a，与质量报告和统计图 7 的 +0.72℃/10a 不一致；看板保留三位小数重算后得到 +0.72℃/10a，并据此展示 2024 年 13.61℃、2015 年 12.64℃。该过程反向验证了 ADS 字段定义与统计口径文档的必要性。"))
+    b(("p", "看板通过无头 Chrome 对语法、控制台与交互进行验证：scriptSyntax、markupIntegrity 通过，控制台错误与裂图均为 0；地图视图初始渲染 300 站，筛选浙江省得到 10 站，搜索“杭州”命中 58457099999（XIAOSHAN），点击站点可跳转对应画像；单站画像可切换 6 个代表站与 300 站下拉，6 组相关单元格悬停显示 Pearson r、Spearman ρ 与样本数，LTTB 曲线悬停返回日期与气温；全国热力矩阵共 396 格并可在气温/降水间切换；极值 13 个类别切换正常；接口页 7 个 JSON 样例均可弹窗打开。响应式在 1410×758 桌面与 492×702 手机视口下检查，统计表在窄屏使用横向滚动，不出现横向溢出。"))
+    b(("figure", ("figures/fig9_dashboard_map.png", "图9 站点地图视图：300 站分布、指标着色、省份筛选与代表站聚焦卡片", 15.0)))
+    b(("figure", ("figures/fig10_dashboard_station.png", "图10 单站画像视图：月气候态、相关矩阵、逐年变化、统计摘要与 LTTB 日气温曲线", 14.0)))
+    b(("p", "该看板定位为数据验证与原型展示，而不是毕业设计最终的 Vue + ECharts 系统：它直接读取离线生成的单文件数据，不调用 Spring Boot 后端接口，也不包含用户登录与权限。其价值在于在数据交付阶段提前验证 7 张 ADS 表与 7 个样例 JSON 的可用性，并把地图、气候态、相关矩阵、热力图、极值榜等图表的数据形态固定下来，后续 Vue 页面可按 docs/interface_design.md 与看板字段直接迁移。"))
+
+    b(("h2", "8 问题与反思"))
     b(("num", "数据规模低于原估算：开题阶段按“300 站×10 年逐时”估计约 2600 万条、计划交付目标 ≥2000 万条；实际中国站以 3 小时/6 小时 FM-12 报文为主，原始报文 1217.5 万行，去重后 1167.2 万行。该规模足以支撑分区表、预聚合与 Web 可视化实验，但报告与答辩中必须如实说明实际规模，不能沿用 2000 万条表述；如需扩大规模，可增加站点/年份或纳入全球站点。"))
     b(("num", "气压有效率未达 95%：清洗后海平面气压有效率约 72%，源于多数站点长期不报 SLP，属于源数据可用性问题而非清洗损失；已在质量报告中单列，后续系统应在界面标注该要素覆盖率，不应用插补值掩盖长缺口。"))
     b(("num", f"LTTB <2% 目标的再认识：365 点误差约 {lttb.get('threshold_curve', {}).get('365', {}).get('rel_rmse_vs_range_mean', 0.0694) * 100:.2f}%，2000 点均值 {lttb.get('relative_rmse_vs_range_mean', 0) * 100:.2f}%、P95 {lttb.get('relative_rmse_vs_range_p95', 0) * 100:.2f}%；LTTB 在强噪声日序列上相对等间隔抽样仅小幅占优（RMSE {lttb.get('rmse_mean_c', 0):.3f}℃ vs {lttb.get('even_sampling_rmse_mean_c', 0):.3f}℃）。该结果推翻了“少量点也能保真”的初始假设，说明抽样算法必须结合序列平滑度与业务展示目标评估，也构成对创新点边界的一次有价值的修正。"))
@@ -587,20 +607,21 @@ def build_practice_blocks(ctx: Ctx) -> list[tuple[str, Any]]:
     b(("num", "数据源与运行环境变化：NCEI 旧路径已重定向，必须使用 S3 PDS 地址；本机默认 Python 为 3.13 而非计划中的 3.11，全部依赖（polars/duckdb/pyarrow/pymysql/redis/matplotlib 等）在 3.13 下验证通过；本机原先无 Redis 服务，既实现了降级导出样例，也安装本地便携 Redis 完成真实缓存验证。"))
     b(("num", "Git 仓库体积控制：原始数据约 4.9GB、Parquet 产物数百 MB，不纳入 Git；仓库只保留代码、配置、SQL、文档、小样本（data/samples 下接口 JSON 与图表），数据通过 `python -m wdp run` 一键复现。"))
 
-    b(("h2", "8 AI 辅助使用说明"))
-    b(("p", "本实践在遵守学术诚信与数据可复现原则的前提下使用了豆包 AI 编程助手，主要用于需求梳理、代码骨架生成、调试排错与文档图表排版；所有数据结果均由脚本实际运行产生，关键规则经单元测试与交叉校验验证，AI 生成内容均经人工检查与修正。具体使用环节与大致比例如下："))
+    b(("h2", "9 AI 辅助使用说明"))
+    b(("p", "本实践在遵守学术诚信与数据可复现原则的前提下使用了豆包 AI 编程助手，主要用于需求梳理、代码骨架生成、调试排错、前端看板实现与文档图表排版；所有数据结果均由脚本实际运行产生，关键规则经单元测试与交叉校验验证，AI 生成内容均经人工检查与修正。具体使用环节与大致比例如下："))
     b(("table", (["环节", "AI 辅助用途", "占比（估计）"], [
-        ["需求理解与方案设计", "阅读课程说明/开题报告，梳理数据源方案、分层结构与任务计划", "10%"],
-        ["采集与清洗代码", "生成 Python 代码骨架（采集重试、ISD 解析、规则 QC、插补、DWD 输出），人工确定阈值与口径", "35%"],
-        ["调试与数据核查", "定位 Polars 掩码失效、LTTB 误标、GHCN 透视、MySQL 保留字/NULL 导入、类型长度等问题", "25%"],
-        ["统计与仓库实现", "DWS/ADS SQL、MySQL 入库与 Redis 缓存代码、测试用例", "15%"],
-        ["报告、图表与文档", "生成质量报告、接口文档、实践报告 Markdown/PDF 与可视化图表", "15%"],
+        ["需求理解与方案设计", "阅读课程说明/开题报告，梳理数据源方案、分层结构与任务计划", "8%"],
+        ["采集与清洗代码", "生成 Python 代码骨架（采集重试、ISD 解析、规则 QC、插补、DWD 输出），人工确定阈值与口径", "30%"],
+        ["调试与数据核查", "定位 Polars 掩码失效、LTTB 误标、GHCN 透视、MySQL 保留字/NULL 导入、类型长度等问题", "22%"],
+        ["统计与仓库实现", "DWS/ADS SQL、MySQL 入库与 Redis 缓存代码、测试用例", "13%"],
+        ["前端可视化看板", "生成单文件 HTML 看板（原生 JS + 内联 SVG）、数据聚合脚本与无头浏览器交互测试，人工核对数据口径与界面布局", "15%"],
+        ["报告、图表与文档", "生成质量报告、接口文档、实践报告 Markdown/PDF 与可视化图表", "12%"],
     ])))
     b(("p", "特别说明：AI 给出的结论均以本次真实运行结果为准；当实测与计划冲突（如数据规模、气压有效率、LTTB 误差）时，报告选择如实披露并分析原因，而不是修改数据或掩盖偏差。"))
 
-    b(("h2", "9 结论与后续工作"))
-    b(("p", f"本次实习完成了气象数据前置处理的全链路：300 站、33 个省级行政区、2015–2024 年；ISD 2999 个文件、{_fmt_int(totals.get('rows_parsed'))} 行原始报文，去重后 {_fmt_int(rows)} 行标准化明细；GHCN 175 个匹配站、{_fmt_int(ghcn.get('rows'))} 行日值；产出 3 张 DWS 表与 7 张 ADS 表，全部入 MySQL 并写入 Redis {redis.get('keys_written')} 个缓存键；DuckDB/pandas 交叉校验通过；代码包含 6 项单元测试（解析、规则置空、去重、3h 插补/4h 不补、降水不插补、LTTB 峰值保留）与一键运行脚本。"))
-    b(("p", "后续按开题进度在 12 月 31 日前完成数据库设计定稿（可直接复用本实践的 DDL 与数据字典），1 月 1 日至 15 日实现 Spring Boot 后端接口与 Vue + ECharts 前端核心页面：地图点位与省级下钻、站点月气候态热力、趋势折线（LTTB 降维）、统计卡片、相关矩阵与极值大屏；接口按 docs/interface_design.md 与 data/samples 的契约联调，Redis 键直接复用 wx:ads:* 设计。"))
+    b(("h2", "10 结论与后续工作"))
+    b(("p", f"本次实习完成了气象数据前置处理的全链路：300 站、33 个省级行政区、2015–2024 年；ISD 2999 个文件、{_fmt_int(totals.get('rows_parsed'))} 行原始报文，去重后 {_fmt_int(rows)} 行标准化明细；GHCN 175 个匹配站、{_fmt_int(ghcn.get('rows'))} 行日值；产出 3 张 DWS 表与 7 张 ADS 表，全部入 MySQL 并写入 Redis {redis.get('keys_written')} 个缓存键；DuckDB/pandas 交叉校验通过；代码包含 6 项单元测试（解析、规则置空、去重、3h 插补/4h 不补、降水不插补、LTTB 峰值保留）与一键运行脚本。同时实现 7 个视图的单文件 HTML 可视化看板（约 808 KB），通过无头浏览器完成地图筛选、代表站切换、热力图切换、极值类别切换与 7 个接口样例弹窗验证，作为数据交付与前端字段契约的直观验证。"))
+    b(("p", "后续按开题进度在 12 月 31 日前完成数据库设计定稿（可直接复用本实践的 DDL 与数据字典），1 月 1 日至 15 日实现 Spring Boot 后端接口与 Vue + ECharts 前端核心页面：地图点位与省级下钻、站点月气候态热力、趋势折线（LTTB 降维）、统计卡片、相关矩阵与极值大屏；接口按 docs/interface_design.md 与 data/samples 的契约联调，Redis 键直接复用 wx:ads:* 设计，本实践完成的 HTML 看板可作为页面结构、图表字段与口径的参照。"))
 
     b(("h2", "附录 A 代码仓库结构与复现"))
     b(("table", (["路径", "内容"], [
@@ -609,17 +630,21 @@ def build_practice_blocks(ctx: Ctx) -> list[tuple[str, Any]]:
         ["sql/ddl/01_schema.sql", "MySQL 8.0 分层表结构与 DWD 年度分区"],
         ["docs/", "数据字典、质控规则、统计口径、质量报告、接口设计、实践报告与本报告图表"],
         ["data/samples/", "ADS 表导出的接口 JSON 样例（与 docs/interface_samples 相同）"],
+        ["scripts/build_dashboard.py", "由本地 ADS/DWS/报告 JSON 生成单文件 HTML 看板"],
+        ["scripts/dashboard_template.html", "看板模板（CSS/JS/SVG 全内联）"],
+        ["frontend/weather-dashboard.html", "7 个视图的单文件可视化看板（浏览器直接打开）"],
         ["scripts/run_all.ps1 / run_all.sh", "一键复现脚本"],
         ["tests/test_clean.py", "清洗核心规则单元测试（pytest）"],
     ])))
-    b(("code", "python -m pip install -r requirements.txt\n$env:PYTHONPATH=\"src\"; $env:WDP_MYSQL_PASSWORD=\"<你的MySQL密码>\"\npython -m wdp run                  # 采集→探查→解析→清洗→统计→入库→缓存→报告\npython -m wdp report --pdf         # 仅重新生成图表/文档/PDF\npytest -q                          # 运行单元测试"))
+    b(("code", "python -m pip install -r requirements.txt\n$env:PYTHONPATH=\"src\"; $env:WDP_MYSQL_PASSWORD=\"<你的MySQL密码>\"\npython -m wdp run                  # 采集→探查→解析→清洗→统计→入库→缓存→报告\npython -m wdp report --pdf         # 仅重新生成图表/文档/PDF\npython scripts/build_dashboard.py  # 由本地数据重新生成 HTML 可视化看板\npytest -q                          # 运行单元测试"))
     b(("p", "数据根目录默认为 D:\\weather_data，可在 config/config.yaml 修改或用环境变量 WDP_DATA_ROOT 覆盖。MySQL 连接默认 127.0.0.1:3306/root，密码通过 WDP_MYSQL_PASSWORD 提供，仓库与报告均不包含明文密码。"))
 
     b(("h2", "附录 B 交付物清单"))
     b(("bullet", "代码仓库：weather-data-pipeline（Python 全流程，含 README 部署运行说明）"))
-    b(("bullet", "实践报告 PDF：docs/实践报告.pdf（本文件）"))
+    b(("bullet", "实践报告 PDF：docs/实践报告.pdf（本文件，含封面）"))
     b(("bullet", "数据质量报告：docs/quality_report.md；接口与缓存设计：docs/interface_design.md"))
-    b(("bullet", "接口 JSON 样例：data/samples/*.json；图表：docs/figures/fig1–fig7.png"))
+    b(("bullet", "接口 JSON 样例：data/samples/*.json；图表：docs/figures/fig1–fig10.png"))
+    b(("bullet", "可视化看板：frontend/weather-dashboard.html（单文件，约 808 KB，7 个视图，本地离线可用）"))
     b(("bullet", "MySQL 数据库 weather_dw（12 张表）与 Redis 缓存（3335 键），以及 D:\\weather_data 下的原始/分层 Parquet 与 reports/*.json"))
     return blocks
 
@@ -665,7 +690,7 @@ def _render_pdf(blocks: list[tuple[str, Any]], pdf_path: Path) -> None:
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.cidfonts import UnicodeCIDFont
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     base = "STSong-Light"
     for fp, name, kw in [(r"C:\Windows\Fonts\simhei.ttf", "SimHei", {}),
@@ -680,7 +705,21 @@ def _render_pdf(blocks: list[tuple[str, Any]], pdf_path: Path) -> None:
                 continue
     if base == "STSong-Light":
         pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
+    cover_font = base
+    for fp, name, kw in [(r"C:\Windows\Fonts\msyhbd.ttc", "MSYHB", {"subfontIndex": 0}),
+                         (r"C:\Windows\Fonts\msyh.ttc", "MSYH", {"subfontIndex": 0})]:
+        if not Path(fp).exists():
+            continue
+        if name not in pdfmetrics.getRegisteredFontNames():
+            try:
+                pdfmetrics.registerFont(TTFont(name, fp, **kw))
+            except Exception:  # noqa: BLE001
+                continue
+        cover_font = name
+        break
     ss = getSampleStyleSheet()
+    st_cover_title = ParagraphStyle("ct", parent=ss["Title"], fontName=cover_font, fontSize=28, leading=42, alignment=TA_CENTER, spaceAfter=4, textColor=colors.black)
+    st_cover_name = ParagraphStyle("cn", parent=ss["Normal"], fontName=cover_font, fontSize=14, leading=30, alignment=TA_CENTER, textColor=colors.black)
     st_title = ParagraphStyle("t", parent=ss["Title"], fontName=base, fontSize=20, leading=28, alignment=TA_CENTER, spaceAfter=8)
     st_sub = ParagraphStyle("sub", parent=ss["Normal"], fontName=base, fontSize=13, leading=20, alignment=TA_CENTER, textColor=colors.HexColor("#1f4e79"), spaceAfter=6)
     st_meta = ParagraphStyle("meta", parent=ss["Normal"], fontName=base, fontSize=10, leading=16, alignment=TA_CENTER, textColor=colors.HexColor("#555555"), spaceAfter=12)
@@ -695,16 +734,24 @@ def _render_pdf(blocks: list[tuple[str, Any]], pdf_path: Path) -> None:
         return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     def on_page(canv, doc):
+        if doc.page == 1:
+            return
         canv.saveState()
         canv.setFont(base, 8.5)
         canv.setFillColor(colors.HexColor("#777777"))
         canv.drawString(2.0 * cm, 1.2 * cm, "大数据应用综合实习II 实践报告 · 柯宇昊 · 202325330205")
-        canv.drawRightString(A4[0] - 2.0 * cm, 1.2 * cm, f"第 {doc.page} 页")
+        canv.drawRightString(A4[0] - 2.0 * cm, 1.2 * cm, f"第 {doc.page - 1} 页")
         canv.restoreState()
 
-    doc = SimpleDocTemplate(str(pdf_path), pagesize=A4, leftMargin=2.0 * cm, rightMargin=2.0 * cm, topMargin=1.8 * cm, bottomMargin=1.8 * cm,
-                            title="大数据应用综合实习II 实践报告", author="柯宇昊")
-    story: list[Any] = []
+    story: list[Any] = [
+        Spacer(1, 3.5 * cm),
+        Paragraph("大数据应用综合实习II", st_cover_title),
+        Paragraph("实验报告", st_cover_title),
+        Spacer(1, 4.2 * cm),
+        Paragraph("姓名：<u>&nbsp;&nbsp;柯宇昊&nbsp;&nbsp;</u>", st_cover_name),
+        Paragraph("学号：<u>&nbsp;&nbsp;202325330205&nbsp;&nbsp;</u>", st_cover_name),
+        PageBreak(),
+    ]
     num_counter = 0
     for kind, val in blocks:
         if kind == "title":
@@ -735,7 +782,9 @@ def _render_pdf(blocks: list[tuple[str, Any]], pdf_path: Path) -> None:
                 data.append([Paragraph(esc(x), st_cell) for x in r])
             ncol = len(head)
             avail = A4[0] - 4.0 * cm
-            if ncol == 2:
+            if head == ["视图", "路由", "主要功能", "数据来源"]:
+                widths = [avail * 0.13, avail * 0.17, avail * 0.42, avail * 0.28]
+            elif ncol == 2:
                 widths = [avail * 0.35, avail * 0.65]
             elif ncol == 3:
                 widths = [avail * 0.24, avail * 0.30, avail * 0.46]
@@ -768,8 +817,8 @@ def _render_pdf(blocks: list[tuple[str, Any]], pdf_path: Path) -> None:
                 if h > max_h:
                     w *= max_h / h
                     h = max_h
-                story.append(Image(str(img_path), width=w, height=h))
-                story.append(Paragraph(esc(caption), st_cap))
+                story.append(KeepTogether([Image(str(img_path), width=w, height=h),
+                                           Paragraph(esc(caption), st_cap)]))
         if kind == "h2" and val == "1 任务背景与目标":
             pass
     # 前置摘要单独分页后正文
