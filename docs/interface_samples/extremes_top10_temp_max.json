@@ -1,0 +1,101 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "element": "temp_c",
+    "extreme_type": "max",
+    "limit": 10,
+    "items": [
+      {
+        "station_id": "51573099999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 48.5,
+        "obs_time_bj": "2017-07-10 17:00:00",
+        "station_name": "TURPAN",
+        "province": "新疆维吾尔自治区"
+      },
+      {
+        "station_id": "45032099999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 46.10000228881836,
+        "obs_time_bj": "2024-06-15 23:00:00",
+        "station_name": "TA KWU LING",
+        "province": "香港特别行政区"
+      },
+      {
+        "station_id": "51463599999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 44.0,
+        "obs_time_bj": "2015-07-22 16:00:00",
+        "station_name": "DIWOPU",
+        "province": "新疆维吾尔自治区"
+      },
+      {
+        "station_id": "51747099999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 43.70000076293945,
+        "obs_time_bj": "2022-07-24 17:00:00",
+        "station_name": "TAZHONG",
+        "province": "新疆维吾尔自治区"
+      },
+      {
+        "station_id": "51495099999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 43.70000076293945,
+        "obs_time_bj": "2023-07-28 17:00:00",
+        "station_name": "SHISANJIANFANG",
+        "province": "新疆维吾尔自治区"
+      },
+      {
+        "station_id": "51765099999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 43.400001525878906,
+        "obs_time_bj": "2017-07-10 17:00:00",
+        "station_name": "TIKANLIK",
+        "province": "新疆维吾尔自治区"
+      },
+      {
+        "station_id": "51243099999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 43.29999923706055,
+        "obs_time_bj": "2015-07-22 17:00:00",
+        "station_name": "KARAMAY",
+        "province": "新疆维吾尔自治区"
+      },
+      {
+        "station_id": "54026099999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 43.10000228881836,
+        "obs_time_bj": "2017-07-18 14:00:00",
+        "station_name": "JARUD QI",
+        "province": "内蒙古自治区"
+      },
+      {
+        "station_id": "57348099999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 43.0,
+        "obs_time_bj": "2022-08-15 17:00:00",
+        "station_name": "FENGJIE",
+        "province": "重庆市"
+      },
+      {
+        "station_id": "47031299999",
+        "element": "temp_c",
+        "extreme_type": "max",
+        "value_v": 43.0,
+        "obs_time_bj": "2022-06-25 16:00:00",
+        "station_name": "ZHENGDING",
+        "province": "河北省"
+      }
+    ]
+  }
+}

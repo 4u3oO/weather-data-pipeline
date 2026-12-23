@@ -1,0 +1,54 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "station_id": "58457099999",
+      "element_x": "rh_pct",
+      "element_y": "precip_mm",
+      "pearson_r": 0.2999226687831123,
+      "spearman_r": 0.47419714893593495,
+      "n": 2855
+    },
+    {
+      "station_id": "58457099999",
+      "element_x": "temp_c",
+      "element_y": "precip_mm",
+      "pearson_r": 0.0933306413738301,
+      "spearman_r": 0.008068095596626917,
+      "n": 2855
+    },
+    {
+      "station_id": "58457099999",
+      "element_x": "temp_c",
+      "element_y": "rh_pct",
+      "pearson_r": -0.6629988717618341,
+      "spearman_r": -0.6710286974706039,
+      "n": 3645
+    },
+    {
+      "station_id": "58457099999",
+      "element_x": "temp_c",
+      "element_y": "slp_hpa",
+      "pearson_r": -0.8956478992170934,
+      "spearman_r": -0.9007606261444363,
+      "n": 3622
+    },
+    {
+      "station_id": "58457099999",
+      "element_x": "temp_c",
+      "element_y": "wind_speed_ms",
+      "pearson_r": 0.018248921357668167,
+      "spearman_r": 0.08263971364810771,
+      "n": 3645
+    },
+    {
+      "station_id": "58457099999",
+      "element_x": "wind_speed_ms",
+      "element_y": "rh_pct",
+      "pearson_r": -0.05632672938335111,
+      "spearman_r": -0.12962836672471967,
+      "n": 3645
+    }
+  ]
+}

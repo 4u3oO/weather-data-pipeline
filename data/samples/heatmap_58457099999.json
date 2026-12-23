@@ -1,0 +1,93 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "station_id": "58457099999",
+    "months": [
+      {
+        "station_id": "58457099999",
+        "month": 1,
+        "temp_clim_c": 6.468135091105711,
+        "precip_clim_mm": 108.33999910354615,
+        "rh_clim_pct": 68.16043836146
+      },
+      {
+        "station_id": "58457099999",
+        "month": 2,
+        "temp_clim_c": 7.830289402573312,
+        "precip_clim_mm": 112.97999899983407,
+        "rh_clim_pct": 65.5642277563832
+      },
+      {
+        "station_id": "58457099999",
+        "month": 3,
+        "temp_clim_c": 12.946810750018903,
+        "precip_clim_mm": 136.95999958515168,
+        "rh_clim_pct": 54.98095833682761
+      },
+      {
+        "station_id": "58457099999",
+        "month": 4,
+        "temp_clim_c": 18.083779540223034,
+        "precip_clim_mm": 134.9699994444847,
+        "rh_clim_pct": 45.074545261675624
+      },
+      {
+        "station_id": "58457099999",
+        "month": 5,
+        "temp_clim_c": 22.652404273962603,
+        "precip_clim_mm": 153.009997934103,
+        "rh_clim_pct": 38.58040213750927
+      },
+      {
+        "station_id": "58457099999",
+        "month": 6,
+        "temp_clim_c": 25.772199770987307,
+        "precip_clim_mm": 292.8599996089935,
+        "rh_clim_pct": 43.973889402369764
+      },
+      {
+        "station_id": "58457099999",
+        "month": 7,
+        "temp_clim_c": 30.035173082098872,
+        "precip_clim_mm": 200.11999784111975,
+        "rh_clim_pct": 29.063819476431366
+      },
+      {
+        "station_id": "58457099999",
+        "month": 8,
+        "temp_clim_c": 30.17216899905308,
+        "precip_clim_mm": 210.13999901413916,
+        "rh_clim_pct": 25.393549004830493
+      },
+      {
+        "station_id": "58457099999",
+        "month": 9,
+        "temp_clim_c": 25.672331497110946,
+        "precip_clim_mm": 165.60999997854233,
+        "rh_clim_pct": 39.555302452887446
+      },
+      {
+        "station_id": "58457099999",
+        "month": 10,
+        "temp_clim_c": 19.942497548475053,
+        "precip_clim_mm": 73.88999937176705,
+        "rh_clim_pct": 45.10875077871797
+      },
+      {
+        "station_id": "58457099999",
+        "month": 11,
+        "temp_clim_c": 14.696440130414036,
+        "precip_clim_mm": 95.57999908328057,
+        "rh_clim_pct": 57.25412491946895
+      },
+      {
+        "station_id": "58457099999",
+        "month": 12,
+        "temp_clim_c": 7.965533677572118,
+        "precip_clim_mm": 70.10999990105628,
+        "rh_clim_pct": 63.670532563224505
+      }
+    ]
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "total_stations": 300,
+    "province_count": 33,
+    "provinces": [
+      {
+        "province": "上海市",
+        "station_count": 3
+      },
+      {
+        "province": "云南省",
+        "station_count": 8
+      },
+      {
+        "province": "内蒙古自治区",
+        "station_count": 26
+      },
+      {
+        "province": "北京市",
+        "station_count": 1
+      },
+      {
+        "province": "台湾省",
+        "station_count": 6
+      },
+      {
+        "province": "吉林省",
+        "station_count": 9
+      },
+      {
+        "province": "四川省",
+        "station_count": 17
+      },
+      {
+        "province": "天津市",
+        "station_count": 1
+      },
+      {
+        "province": "宁夏回族自治区",
+        "station_count": 2
+      },
+      {
+        "province": "安徽省",
+        "station_count": 4
+      },
+      {
+        "province": "山东省",
+        "station_count": 11
+      },
+      {
+        "province": "山西省",
+        "station_count": 7
+      },
+      {
+        "province": "广东省",
+        "station_count": 13
+      },
+      {
+        "province": "广西壮族自治区",
+        "station_count": 8
+      },
+      {
+        "province": "新疆维吾尔自治区",
+        "station_count": 22
+      },
+      {
+        "province": "江苏省",
+        "station_count": 7
+      },
+      {
+        "province": "江西省",
+        "station_count": 8
+      },
+      {
+        "province": "河北省",
+        "station_count": 13
+      },
+      {
+        "province": "河南省",
+        "station_count": 7
+      },
+      {
+        "province": "浙江省",
+        "station_count": 10
+      },
+      {
+        "province": "海南省",
+        "station_count": 7
+      },
+      {
+        "province": "湖北省",
+        "station_count": 9
+      },
+      {
+        "province": "湖南省",
+        "station_count": 9
+      },
+      {
+        "province": "甘肃省",
+        "station_count": 12
+      },
+      {
+        "province": "福建省",
+        "station_count": 10
+      },
+      {
+        "province": "西藏自治区",
+        "station_count": 8
+      },
+      {
+        "province": "贵州省",
+        "station_count": 7
+      },
+      {
+        "province": "辽宁省",
+        "station_count": 10
+      },
+      {
+        "province": "重庆市",
+        "station_count": 4
+      },
+      {
+        "province": "陕西省",
+        "station_count": 7
+      },
+      {
+        "province": "青海省",
+        "station_count": 12
+      },
+      {
+        "province": "香港特别行政区",
+        "station_count": 2
+      },
+      {
+        "province": "黑龙江省",
+        "station_count": 20
+      }
+    ]
+  }
+}

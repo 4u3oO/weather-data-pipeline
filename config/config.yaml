@@ -1,0 +1,70 @@
+# 气象数据前置处理流水线配置
+# 敏感信息（数据库/Redis 密码）建议通过环境变量注入：WDP_MYSQL_PASSWORD、WDP_REDIS_PASSWORD
+
+project:
+  name: weather-data-pipeline
+  start_year: 2015
+  end_year: 2024
+  target_stations: 300
+
+# 数据根目录（原始数据、中间层、报告等大文件放这里，可用环境变量 WDP_DATA_ROOT 覆盖）
+data_root: D:/weather_data
+
+sources:
+  # NOAA ISD 逐小时数据（NCEI 旧路径 2026 年起 301 跳转到 S3 桶，S3 为实际数据地址）
+  isd_base: https://noaa-global-hourly-pds.s3.amazonaws.com
+  isd_history: https://www.ncei.noaa.gov/pub/data/noaa/isd-history.csv
+  ghcn_base: https://www.ncei.noaa.gov/pub/data/ghcn/daily
+  ghcn_stations: https://www.ncei.noaa.gov/pub/data/ghcn/daily/ghcnd-stations.txt
+  geo_provinces: https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json
+  # 可选格点源（默认不启用；P0 评估后手工开启）
+  open_meteo_base: https://archive-api.open-meteo.com/v1/archive
+
+http:
+  timeout: 60
+  retries: 4
+  workers_isd: 12
+  workers_ghcn: 8
+  chunk_size: 1048576
+
+cleaning:
+  # 物理界限阈值（闭区间，超出 -> 异常置 NULL，qc_flag=2）
+  bounds:
+    temp_c: [-60.0, 60.0]
+    dew_c: [-70.0, 60.0]
+    slp_hpa: [400.0, 1100.0]
+    wind_speed_ms: [0.0, 75.0]
+    wind_dir_deg: [0.0, 360.0]
+    vis_km: [0.0, 100.0]
+    precip_period_mm: [0.0, 1000.0]
+  # 相邻小时气温跳变阈值（℃，超过则标记可疑，保留值）
+  temp_jump_suspect: 15.0
+  # 非降水要素连续冻结（完全相同的非空值）达到该小时数则标记可疑
+  stuck_run_hours: 24
+  # 短缺口线性插补最大跨度（小时）：仅在前后的有效观测时间差 <= 该值时插补
+  impute_max_gap_hours: 3
+  impute_fields: [temp_c, dew_c, slp_hpa, wind_speed_ms, vis_km, rh_pct]
+
+stats:
+  # LTTB 抽样默认输出点数
+  # 365 点：日气温相对误差均值约 6.94%；2000 点：均值约 1.78%（P95 约 2.25%），取 2000 使平均误差 <2%
+  lttb_points: 2000
+  # 趋势显著性/相关性计算最小样本数
+  min_samples: 30
+  baseline_years: [2015, 2024]
+
+mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: root
+  password: ""          # 用 WDP_MYSQL_PASSWORD 注入
+  database: weather_dw
+  charset: utf8mb4
+  local_infile: true
+
+redis:
+  host: 127.0.0.1
+  port: 6379
+  db: 0
+  password: ""
+  ttl_seconds: 86400

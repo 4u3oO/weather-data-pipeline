@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# 环境变量与凭据（严禁提交密码 / PAT）
+.env
+.env.*
+*.secret
+*.pem
+
+# 运行产物与大文件（数据根目录默认在仓库外 D:/weather_data，见 config.yaml）
+logs/
+*.log
+data/raw/
+data/staging/
+data/dwd/
+data/dws/
+data/ads/
+data/processed/
+*.tsv
+*.parquet
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
