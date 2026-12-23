@@ -58,6 +58,9 @@ weather-data-pipeline/
 │  └─ cli.py                   # 统一入口 python -m wdp <step>
 ├─ sql/ddl/01_schema.sql       # MySQL 8.0 表结构与 DWD 年度分区
 ├─ scripts/run_all.ps1|.sh     # 一键复现脚本
+├─ scripts/build_dashboard.py  # 由本地 ADS/DWS/报告 JSON 生成单文件看板
+├─ scripts/dashboard_template.html  # 看板模板（CSS/JS/SVG 全内联）
+├─ frontend/weather-dashboard.html  # 单文件可视化看板（浏览器直接打开）
 ├─ tests/test_clean.py         # 清洗核心规则单元测试（6 项）
 ├─ docs/
 │  ├─ data_dictionary.md       # 数据字典（分层、字段、单位、口径）
@@ -161,6 +164,12 @@ REPORT_ONLY=1 bash scripts/run_all.sh
 - 键空间：`wx:ads:map`、`wx:ads:heatmap:{station}`、`wx:ads:stats:{station}`、`wx:ads:corr:{station}`、`wx:ads:sampled:{station}`、`wx:ads:trend:{station}:{element}:{granularity}`，TTL 86400 秒。
 - 本机使用便携版 Redis（`D:\tools\redis`，下载自 tporadowski/redis v5.0.14.1）：`redis-server.exe --port 6379 --appendonly no --dir D:\tools\redis`。
 - Redis 不可用时：程序不会失败，会自动按完整键空间构造载荷并导出 8 个代表性 JSON 到 `{data_root}/ads/redis_payload/`，`reports/redis_load.json` 记录 `status=degraded: ...` 与 `keys_written`。
+
+### 5.6 可视化看板（单文件 HTML）
+
+- 构建：`python scripts/build_dashboard.py`（需 polars、shapely）。脚本读取 `{data_root}` 下的 `ads/*.parquet`、`dws/dws_annual_station.parquet`、`reports/*.json`、`raw/geo/china_provinces.json` 以及仓库 `data/samples/*.json`，把数据、CSS、原生 JS 与内联 SVG 全部嵌入 `frontend/weather-dashboard.html`，生成约 800 KB 单文件，无外部依赖。
+- 预览：直接双击 `frontend/weather-dashboard.html` 即可在浏览器打开（`file://` 可用），无需启动后端服务。
+- 视图：总览（KPI、六阶段链路、有效率、年度入库、数仓分层）、站点地图（300 站、5 种指标着色、省份筛选、搜索、联动画像）、单站画像（月气候态、相关矩阵、逐年变化、统计摘要、LTTB 日气温序列）、全国趋势（年均温/降水、OLS 趋势、省×月热力矩阵、TOP 8）、极值榜单（13 类 TOP 10）、数据质量（清洗前后对比、插补量、LTTB 误差、质控规则、局限与验证）、接口与交付（8 个接口样例弹窗、Redis 键、MySQL 12 表、交付物清单）。
 
 ## 6. 关键设计说明
 

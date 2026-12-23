@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>气象数据前置处理可视化看板</title>
+<style>
+:root{
+  --bg:#f2f5f9; --panel:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --navy:#0b1f33; --teal:#0d9488; --teal-d:#0f766e; --blue:#2563eb; --sky:#38bdf8;
+  --amber:#f59e0b; --orange:#f97316; --rose:#e11d48; --violet:#7c3aed;
+  --radius:18px; --shadow:0 6px 24px rgba(15,23,42,.045);
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+button,input,select{font-family:inherit}
+a{color:inherit}
+svg{overflow:visible}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+/* ===== 侧边栏 ===== */
+.sidebar{position:sticky;top:0;height:100vh;background:linear-gradient(180deg,#0b1f33 0%,#0f2d44 58%,#0c3b45 100%);color:#cbd5e1;padding:22px 14px 18px;display:flex;flex-direction:column;z-index:40;transition:transform .22s ease}
+.brand{display:flex;gap:10px;align-items:center;padding:2px 8px 22px;color:#fff}
+.brand-icon{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#2dd4bf,#38bdf8);display:grid;place-items:center;color:#062b33;flex:none}
+.brand-icon svg{width:22px;height:22px}
+.brand b{display:block;font-size:15px;letter-spacing:.4px}
+.brand span{display:block;font-size:10.5px;color:#94a3b8;margin-top:1px}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#b6c6d6;text-decoration:none;font-size:13.5px;font-weight:500;transition:background .15s,color .15s}
+.nav a svg{width:18px;height:18px;flex:none;opacity:.85}
+.nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav a.active{background:linear-gradient(90deg,rgba(45,212,191,.22),rgba(56,189,248,.06));color:#fff;box-shadow:inset 2px 0 0 #2dd4bf}
+.nav-label{font-size:10px;letter-spacing:1.2px;color:#648197;padding:18px 12px 6px;text-transform:uppercase}
+.side-foot{margin-top:auto;border-top:1px solid rgba(255,255,255,.1);padding:14px 8px 0;font-size:11.5px}
+.status-line{display:flex;align-items:center;gap:8px;margin:6px 0;color:#cbd5e1}
+.status-line span{margin-left:auto;color:#8fa6b8}
+.dot{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.16);flex:none}
+.side-note{margin-top:10px;color:#7f97aa;line-height:1.65}
+/* ===== 主区 ===== */
+.main{min-width:0;padding:0 28px 36px}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:16px 0 13px;background:rgba(242,245,249,.9);backdrop-filter:blur(10px)}
+.page-title h1{font-size:21px;margin:0;letter-spacing:-.2px}
+.page-title p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
+.pill{background:#e6f6f4;color:var(--teal-d);font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:99px;white-space:nowrap}
+.menu-btn{display:none;width:36px;height:36px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:17px;cursor:pointer;color:var(--ink)}
+.ctl{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 10px;font-size:12.5px;color:var(--ink);outline:none;max-width:100%}
+.ctl:focus{border-color:#5eead4;box-shadow:0 0 0 3px rgba(13,148,136,.12)}
+#globalStation{max-width:230px}
+.view{display:none}
+.view.active{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:.35;transform:translateY(4px)}to{opacity:1;transform:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
+.card + .card{margin-top:0}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+.mt18{margin-top:18px}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.card-head h3{margin:0;font-size:15px;letter-spacing:-.1px}
+.card-head .sub{margin:3px 0 0;font-size:11.5px;color:var(--muted)}
+.badge{background:#f1f5f9;color:#475569;font-size:11px;font-weight:600;padding:4px 9px;border-radius:99px;white-space:nowrap}
+.badge.warm{background:#fff7ed;color:#c2410c}
+.badge.teal{background:#e6f6f4;color:var(--teal-d)}
+/* ===== 总览 Hero ===== */
+.hero{display:grid;grid-template-columns:1.25fr .85fr;gap:20px;background:linear-gradient(135deg,#0b1f33 0%,#123b57 55%,#0e5d62 100%);color:#fff;border:none;overflow:hidden;position:relative;padding:28px 30px}
+.hero .eyebrow{font-size:11px;letter-spacing:1.6px;color:#5eead4;font-weight:700;text-transform:uppercase}
+.hero h2{font-size:28px;line-height:1.25;margin:10px 0 10px;letter-spacing:-.4px;max-width:560px}
+.hero p{margin:0;color:#b9cede;font-size:13px;line-height:1.75;max-width:590px}
+.hero-tags{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 18px}
+.hero-tags span{font-size:11.5px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:99px;color:#e2f3f5}
+.hero-actions{display:flex;gap:9px;flex-wrap:wrap}
+.hero-art{display:flex;align-items:center;justify-content:center;min-width:0}
+.hero-art svg{width:100%;max-width:430px;height:auto}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:18px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 17px;display:flex;gap:13px;align-items:flex-start;box-shadow:var(--shadow);min-width:0}
+.kpi-ico{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex:none}
+.kpi-ico svg{width:20px;height:20px}
+.tone-blue{--tc:#2563eb;--tbg:#eff6ff}.tone-teal{--tc:#0d9488;--tbg:#ecfdf8}.tone-amber{--tc:#d97706;--tbg:#fffbeb}.tone-violet{--tc:#7c3aed;--tbg:#f5f3ff}.tone-rose{--tc:#e11d48;--tbg:#fff1f2}
+.kpi-ico{color:var(--tc);background:var(--tbg)}
+.kpi-body{min-width:0}
+.kpi-label{font-size:11.5px;color:var(--muted);font-weight:500}
+.kpi-val{font-size:23px;font-weight:750;letter-spacing:-.6px;line-height:1.25;margin:2px 0 2px;font-variant-numeric:tabular-nums}
+.kpi-val small{font-size:11.5px;font-weight:600;color:var(--muted);margin-left:3px;letter-spacing:0}
+.kpi-note{font-size:11.5px;color:#7b8a9e;line-height:1.45}
+/* 流程 */
+.pipeline{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.pipe-step{position:relative;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:11px 10px 10px;min-width:0}
+.pipe-step .pnum{font-size:10px;font-weight:800;color:var(--pc);letter-spacing:.6px}
+.pipe-step b{display:block;font-size:12.5px;margin:3px 0 5px}
+.pipe-step .pmain{font-size:15px;font-weight:750;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+.pipe-step .punit{font-size:10px;color:var(--muted);display:block}
+.pipe-step .pdesc{font-size:10.5px;color:#7b8a9e;line-height:1.45;margin-top:4px}
+.pipe-step::after{content:"";position:absolute;right:-7px;top:50%;width:7px;height:2px;background:#cbd5e1}
+.pipe-step:last-child::after{display:none}
+.val-row{display:grid;grid-template-columns:72px minmax(0,1fr) 98px;align-items:center;gap:12px;margin:11px 0}
+.val-name{font-size:12.5px;font-weight:600;color:#334155}
+.val-track{height:10px;background:#eef2f7;border-radius:99px;position:relative}
+.val-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#2dd4bf,#0d9488)}
+.val-fill.low{background:linear-gradient(90deg,#fcd34d,#f59e0b)}
+.val-target{position:absolute;left:95%;top:-4px;bottom:-4px;border-left:2px dashed #94a3b8}
+.val-val{text-align:right;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.val-val small{display:block;font-size:10px;color:var(--muted);font-weight:500}
+.layer-list{display:flex;flex-direction:column;gap:9px}
+.layer-row{display:flex;align-items:center;gap:12px;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.layer-tag{width:44px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;flex:none;letter-spacing:.4px}
+.layer-info{min-width:0;flex:1}
+.layer-info b{display:block;font-size:12.5px}
+.layer-info span{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer-num{font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.layer-num small{display:block;font-size:10px;color:var(--muted);font-weight:500}
+.source-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.source-tile{background:#f8fafc;border:1px solid var(--line);border-radius:13px;padding:13px 14px}
+.source-tile .stag{font-size:10px;font-weight:700;letter-spacing:.7px;color:var(--teal-d)}
+.source-tile b{display:block;font-size:13px;margin:4px 0 5px}
+.source-tile p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.6}
+.source-tile .schips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.source-tile .schips span{font-size:10px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:2px 7px;color:#475569}
+/* 图表通用 */
+.chart{display:block;width:100%;height:auto}
+.chart text{font-family:var(--font)}
+.chart .axis-label{font-size:10.5px;fill:#7b8a9e}
+.chart .grid-line{stroke:#e8eef5;stroke-width:1}
+.chart .axis-line{stroke:#cbd5e1;stroke-width:1}
+.chart .hit{fill:transparent;cursor:default}
+.chart-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--muted);margin-top:6px;align-items:center}
+.chart-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tooltip{position:fixed;z-index:100;pointer-events:none;opacity:0;transition:opacity .12s;background:#0f172a;color:#f8fafc;border-radius:10px;padding:9px 11px;font-size:12px;max-width:290px;box-shadow:0 12px 32px rgba(15,23,42,.28);line-height:1.55;left:0;top:0}
+.tooltip.show{opacity:1}
+.tip-title{font-weight:700;font-size:12.5px;margin-bottom:2px}
+.tip-sub{color:#cbd5e1;font-size:11px;margin-bottom:3px}
+.tip-grid{color:#e2e8f0;font-size:11.5px}
+.tip-grid b{color:#fff}
+/* ===== 地图 ===== */
+.map-layout{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:18px}
+.map-card{padding-bottom:14px}
+.map-head{flex-wrap:wrap}
+.map-controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+.seg{display:inline-flex;background:#eef2f7;border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:5px 9px;border-radius:8px;font-size:11.5px;color:#475569;cursor:pointer;font-weight:600;white-space:nowrap}
+.seg button.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(15,23,42,.13)}
+.map-controls input{width:148px}
+.map-controls select{max-width:170px}
+.map-wrap{position:relative;background:radial-gradient(circle at 50% 45%,#f8fbff 0%,#edf3fa 68%,#e7eef7 100%);border-radius:14px;overflow:hidden;border:1px solid #e2e8f0}
+#chinaMap{display:block;width:100%;height:auto;max-height:72vh}
+.prov{fill:#e7eff8;stroke:#c6d2e2;stroke-width:.9;transition:fill .15s;vector-effect:non-scaling-stroke}
+.prov:hover{fill:#d7e7fb}
+.station-dot{cursor:pointer;stroke:#fff;stroke-width:1.15;transition:stroke .12s,stroke-width .12s;vector-effect:non-scaling-stroke}
+.station-dot:hover{stroke:#0f172a;stroke-width:2.2}
+.map-legend{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.93);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:10.5px;min-width:156px;box-shadow:0 4px 16px rgba(15,23,42,.08)}
+.map-legend b{font-size:11px;display:block;margin-bottom:1px}
+.legend-grad{height:8px;border-radius:99px;margin:5px 0 3px}
+.legend-range{display:flex;justify-content:space-between;color:var(--muted)}
+.map-hint{position:absolute;right:12px;bottom:12px;font-size:10.5px;color:#64748b;background:rgba(255,255,255,.82);padding:4px 8px;border-radius:8px}
+.map-side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.focus-card{padding:17px 18px}
+.focus-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.focus-card h3{margin:4px 0 3px;font-size:19px;letter-spacing:-.2px}
+.focus-meta{font-size:11.5px;color:var(--muted);line-height:1.6;margin-bottom:12px}
+.focus-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px}
+.mini-stat{background:#f8fafc;border:1px solid #eef2f7;border-radius:9px;padding:7px 9px}
+.mini-stat span{display:block;font-size:10px;color:var(--muted)}
+.mini-stat b{font-size:13.5px;font-variant-numeric:tabular-nums}
+.rank-row{display:grid;grid-template-columns:92px minmax(0,1fr) 30px;gap:8px;align-items:center;margin:7px 0;font-size:11.5px}
+.rank-row .rname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#334155}
+.rank-bar{height:7px;border-radius:99px;background:#eef2f7;overflow:hidden}
+.rank-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5eead4,#0d9488)}
+.rank-row .rnum{text-align:right;font-weight:700;color:#334155;font-variant-numeric:tabular-nums}
+.rank-note{font-size:10.5px;color:var(--muted);margin-top:8px}
+/* ===== 单站 ===== */
+.station-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:13px 16px;margin-bottom:16px}
+.station-toolbar label{font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap}
+.station-toolbar select{flex:1;min-width:240px;max-width:400px}
+.quick-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 10px;font-size:11.5px;cursor:pointer;color:#475569;font-weight:600;white-space:nowrap}
+.chip:hover{border-color:#99f6e4;color:var(--teal-d)}
+.chip.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.station-hero{display:flex;justify-content:space-between;gap:22px;align-items:center;flex-wrap:wrap;background:linear-gradient(120deg,#fff 58%,#effaf8 100%);padding:20px 22px}
+.st-top{display:flex;align-items:center;gap:18px;min-width:260px}
+.st-title h2{font-size:25px;margin:5px 0 3px;letter-spacing:-.4px;line-height:1.2}
+.st-title p{margin:0;font-size:11.5px;color:var(--muted)}
+.tag{display:inline-flex;align-items:center;background:#e6f6f4;color:var(--teal-d);border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700}
+.ring{--p:99;width:86px;height:86px;border-radius:50%;background:conic-gradient(#0d9488 calc(var(--p)*1%),#e2e8f0 0);display:grid;place-items:center;flex:none}
+.ring>div{width:69px;height:69px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
+.ring b{font-size:15.5px;font-variant-numeric:tabular-nums}
+.ring span{font-size:9px;color:var(--muted)}
+.st-metrics{display:grid;grid-template-columns:repeat(4,minmax(92px,1fr));gap:9px;flex:1;min-width:420px}
+.st-metric{background:#f8fafc;border:1px solid var(--line);border-radius:11px;padding:9px 11px}
+.st-metric span{display:block;font-size:10.5px;color:var(--muted);margin-bottom:1px}
+.st-metric b{font-size:16.5px;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.st-metric b small{font-size:10px;color:var(--muted);font-weight:500;margin-left:2px}
+.muted-box{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:20px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:right;font-weight:600;color:#64748b;padding:7px 7px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:11px}
+.tbl td{padding:7px 7px;border-bottom:1px solid #f1f5f9;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tr:last-child td{border-bottom:none}
+.tbl td small{display:block;font-size:10px;color:var(--muted);font-weight:400}
+.stat-tbl th,.stat-tbl td{padding:6px 4px}
+.stat-tbl th{font-size:10.5px}
+.stat-tbl td{font-size:11px}
+.pos{color:#dc2626}.neg{color:#2563eb}
+.corr-grid{display:grid;gap:5px;align-items:center}
+.corr-head{text-align:center;color:#64748b;font-weight:600;font-size:11px;line-height:1.3}
+.corr-head small{display:block;font-weight:400;font-size:9.5px;color:#94a3b8}
+.corr-label{color:#475569;font-weight:600;font-size:11.5px;white-space:nowrap}
+.corr-label small{font-weight:400;color:#94a3b8;margin-left:3px;font-size:10px}
+.corr-cell{aspect-ratio:1/1;border-radius:9px;display:grid;place-items:center;font-weight:700;font-variant-numeric:tabular-nums;min-height:36px;font-size:11.5px}
+.corr-cell.empty{background:#f1f5f9;color:#cbd5e1;font-weight:400}
+.corr-note{font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.55}
+/* ===== 全国 ===== */
+.heat-scroll{overflow-x:auto;padding-bottom:4px}
+.prov-heat{display:grid;grid-template-columns:126px repeat(12,minmax(30px,1fr));gap:3px;min-width:760px;align-items:center}
+.heat-h{font-size:10.5px;color:#64748b;text-align:center;font-weight:600}
+.heat-p{font-size:11px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:4px}
+.heat-p small{color:#94a3b8;font-size:10px}
+.heat-cell{height:23px;border-radius:5px;display:grid;place-items:center;font-size:9.5px;font-variant-numeric:tabular-nums}
+.heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.heat-legend .grad{height:8px;width:170px;border-radius:99px}
+/* ===== 极值 ===== */
+.ex-tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:15px}
+.ex-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.podium{border-radius:16px;padding:17px 18px;background:#f8fafc;border:1px solid var(--line);position:relative;overflow:hidden;min-width:0}
+.podium.rank1{background:linear-gradient(135deg,#0b1f33 0%,#12516a 100%);color:#fff;border:none;box-shadow:0 10px 28px rgba(11,31,51,.18)}
+.podium-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10.5px;margin-bottom:10px}
+.medal{font-weight:800;letter-spacing:.7px;font-size:10.5px;padding:3px 8px;border-radius:99px;background:#e2e8f0;color:#475569}
+.rank1 .medal{background:rgba(255,255,255,.14);color:#99f6e4}
+.podium.rank2 .medal{background:#fef3c7;color:#b45309}
+.podium.rank3 .medal{background:#ffedd5;color:#c2410c}
+.podium-date{color:var(--muted);font-variant-numeric:tabular-nums}
+.rank1 .podium-date{color:#a9c2d4}
+.podium-val{font-size:30px;font-weight:780;letter-spacing:-1px;line-height:1.1;font-variant-numeric:tabular-nums}
+.podium-val small{font-size:12px;font-weight:600;margin-left:3px;color:var(--muted);letter-spacing:0}
+.rank1 .podium-val small{color:#a9c2d4}
+.podium-name{font-size:14px;font-weight:700;margin-top:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.podium-prov{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank1 .podium-prov{color:#9fb8ca}
+.ex-card{padding-top:16px}
+.ex-val{min-width:120px}
+.ex-bar{height:5px;border-radius:99px;background:linear-gradient(90deg,#7dd3fc,#2563eb);margin-top:4px;min-width:8px}
+/* ===== 质量 ===== */
+.vbars{display:flex;flex-direction:column;gap:13px}
+.vrow{display:grid;grid-template-columns:76px minmax(0,1fr) 82px;gap:10px;align-items:center}
+.vlabel{font-size:12px;font-weight:600;color:#334155}
+.vtrack{height:24px;background:#f1f5f9;border-radius:7px;position:relative;overflow:hidden}
+.vbefore{position:absolute;left:0;top:3px;height:6px;border-radius:0 4px 4px 0;background:#cbd5e1}
+.vafter{position:absolute;left:0;bottom:3px;height:10px;border-radius:0 4px 4px 0;background:linear-gradient(90deg,#2dd4bf,#0d9488)}
+.vtrack.low .vafter{background:linear-gradient(90deg,#fcd34d,#f59e0b)}
+.vtarget{position:absolute;left:95%;top:0;bottom:0;border-left:1.5px dashed #94a3b8;z-index:2}
+.vval{text-align:right;line-height:1.3}
+.vval b{font-size:12px;font-variant-numeric:tabular-nums}
+.vval span{display:block;font-size:9.5px;color:var(--muted)}
+.hbar-row{display:grid;grid-template-columns:86px minmax(0,1fr) 86px;gap:10px;align-items:center;margin:9px 0;font-size:12px}
+.hbar-row .hname{color:#334155;font-weight:600}
+.hbar-row .htrack{height:9px;background:#eef2f7;border-radius:99px;overflow:hidden}
+.hbar-row .htrack i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#a5b4fc,#6366f1)}
+.hbar-row .hnum{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.lttb-kpis{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.lttb-kpis span{background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:6px 9px;font-size:11px;color:var(--muted)}
+.lttb-kpis span b{color:var(--ink);font-size:12.5px;margin-left:3px}
+.rule-tbl td{white-space:normal;line-height:1.55;text-align:left;vertical-align:top}
+.rule-tbl th{text-align:left}
+.rule-tbl td:first-child{font-weight:700;color:#334155;white-space:nowrap}
+.rule-tbl .hit{font-weight:700;color:#334155;white-space:nowrap}
+.limit-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.limit-list li{background:rgba(255,255,255,.68);border:1px solid rgba(245,158,11,.22);border-radius:11px;padding:10px 12px;font-size:12px;line-height:1.65;color:#4b5563}
+.limit-list b{color:#92400e;display:block;font-size:12.5px;margin-bottom:1px}
+.verify-list{display:flex;flex-direction:column;gap:9px}
+.verify-item{display:flex;align-items:flex-start;gap:9px;background:rgba(255,255,255,.72);border:1px solid rgba(13,148,136,.18);border-radius:11px;padding:9px 11px;font-size:12px;line-height:1.6;color:#334155}
+.verify-item .vok{width:18px;height:18px;border-radius:50%;background:#0d9488;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none;margin-top:1px}
+.verify-item b{display:block;font-size:12.5px}
+.verify-item small{color:var(--muted);font-size:11px}
+/* ===== 接口 ===== */
+.endpoint-table td,.endpoint-table th{white-space:normal;text-align:left;vertical-align:middle}
+.endpoint-table td{line-height:1.6}
+.endpoint-table code,.mono{font-family:var(--mono);font-size:11px;background:#f1f5f9;padding:1px 5px;border-radius:5px;color:#334155;word-break:break-all}
+.endpoint-table code.ep{display:inline-block;white-space:nowrap;word-break:normal}
+.endpoint-table code.ep .epq{display:block;margin-top:2px;font-size:10px;color:#64748b;white-space:nowrap}
+.method{display:inline-block;font-size:10px;font-weight:800;background:#e6f6f4;color:var(--teal-d);border-radius:5px;padding:2px 6px;letter-spacing:.4px}
+.db-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+.db-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #eef2f7;font-size:11.5px;min-width:0}
+.db-row .dname{font-family:var(--mono);font-size:10.5px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.db-row .dnum{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.db-tag{font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:4px;color:#fff;flex:none}
+.deliver-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.deliver{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px 13px;text-decoration:none;display:block;transition:border-color .15s,transform .15s}
+.deliver:hover{border-color:#5eead4;transform:translateY(-1px)}
+.deliver b{display:block;font-size:12.5px;margin-bottom:3px}
+.deliver span{display:block;font-size:11px;color:var(--muted);line-height:1.55}
+.deliver code{display:inline-block;margin-top:6px;font-family:var(--mono);font-size:10px;color:var(--teal-d);background:#e6f6f4;border-radius:4px;padding:1px 5px;word-break:break-all}
+.btn{appearance:none;border:1px solid transparent;border-radius:10px;padding:8px 13px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;line-height:1.3}
+.btn.primary{background:var(--teal);color:#fff}
+.btn.primary:hover{background:var(--teal-d)}
+.btn.ghost{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.24)}
+.btn.ghost:hover{background:rgba(255,255,255,.16)}
+.btn.line{background:#fff;border-color:var(--line);color:var(--ink)}
+.btn.line:hover{border-color:#94a3b8}
+.btn.sm{padding:5px 9px;font-size:11.5px;border-radius:8px}
+.footer-note{font-size:11px;color:#8b9bb0;line-height:1.7;margin-top:26px;padding-top:14px;border-top:1px solid #e2e8f0}
+/* ===== 弹窗 ===== */
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.56);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+.modal.show{display:flex}
+.modal-box{background:#fff;border-radius:16px;max-width:920px;width:100%;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.modal-head b{font-size:13.5px;display:block}
+.modal-head span{font-size:11px;color:var(--muted)}
+.modal-actions{display:flex;gap:6px;flex:none}
+.modal-code{background:#0f172a;color:#e2e8f0;padding:15px 17px;overflow:auto;font:11.5px/1.62 var(--mono);white-space:pre;margin:0;flex:1}
+@media (max-width:1240px){
+  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pipeline{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pipe-step::after{display:none}
+  .deliver-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .map-layout{grid-template-columns:1fr}
+  .map-side{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .map-side .card+.card{margin-top:0}
+}
+@media (max-width:1080px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:fixed;left:0;top:0;transform:translateX(-105%);width:232px}
+  .sidebar.open{transform:none;box-shadow:24px 0 60px rgba(0,0,0,.35)}
+  .menu-btn{display:grid;place-items:center}
+  .grid-2{grid-template-columns:1fr}
+  .st-metrics{min-width:0;grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .main{padding:0 13px 26px}
+  .topbar{padding:12px 0 10px;gap:10px}
+  .top-actions .pill{display:none}
+  #globalStation{max-width:150px}
+  .hero{grid-template-columns:1fr;padding:22px 18px}
+  .hero h2{font-size:22px}
+  .hero-art{display:none}
+  .kpi-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .kpi{padding:12px;gap:9px}
+  .kpi-ico{width:32px;height:32px;border-radius:9px}
+  .kpi-val{font-size:18px}
+  .kpi-note{font-size:10.5px}
+  .pipeline{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .source-grid{grid-template-columns:1fr}
+  .deliver-grid{grid-template-columns:1fr}
+  .map-side{grid-template-columns:1fr}
+  .map-controls{justify-content:flex-start}
+  .st-metrics{grid-template-columns:1fr 1fr}
+  .station-hero{padding:16px}
+  .ex-podium{grid-template-columns:1fr}
+  .db-grid{grid-template-columns:1fr}
+  .card{padding:15px 14px}
+  .val-row{grid-template-columns:64px minmax(0,1fr) 84px;gap:8px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ===== 侧边栏 ===== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17a4 4 0 1 1 .7-7.94A5.5 5.5 0 0 1 18.2 10.6 3.3 3.3 0 0 1 18 17z"/><path d="M8 20.5l.8-1.6M12 20.5l.8-1.6M16 20.5l.8-1.6"/></svg>
+      </div>
+      <div><b>气象数据看板</b><span>Web 可视化分析系统</span></div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-label">数据成果</div>
+      <a href="#/overview" data-view="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/></svg>总览</a>
+      <a href="#/map" data-view="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>站点地图</a>
+      <a href="#/station" data-view="station"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l4-4M12 7v5h5"/></svg>单站画像</a>
+      <a href="#/national" data-view="national"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>全国趋势</a>
+      <a href="#/extremes" data-view="extremes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>极值榜单</a>
+      <div class="nav-label">质量与交付</div>
+      <a href="#/quality" data-view="quality"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>数据质量</a>
+      <a href="#/api" data-view="api"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H6a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-2"/></svg>接口与交付</a>
+    </nav>
+    <div class="side-foot">
+      <div class="status-line"><i class="dot"></i>MySQL <span>12 张表</span></div>
+      <div class="status-line"><i class="dot"></i>Redis <span>3,335 键</span></div>
+      <div class="side-note">大数据应用综合实习 II<br>2015–2024 · 300 站 · 33 省级行政区<br><span id="sideGenerated">数据更新 2026-12-23</span></div>
+    </div>
+  </aside>
+
+  <!-- ===== 主区 ===== -->
+  <main class="main">
+    <header class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="打开导航">☰</button>
+      <div class="page-title">
+        <h1 id="pageTitle">总览</h1>
+        <p id="pageSub">数据全链路与核心指标</p>
+      </div>
+      <div class="top-actions">
+        <span class="pill">2015–2024 · 300 站</span>
+        <select id="globalStation" class="ctl" aria-label="快速跳转站点"></select>
+      </div>
+    </header>
+
+    <!-- ===== 视图：总览 ===== -->
+    <section id="view-overview" class="view">
+      <div class="hero card">
+        <div>
+          <div class="eyebrow">DATA PIPELINE · 前置数据处理成果</div>
+          <h2>从原始报文到可服务的数据仓库</h2>
+          <p>面向《基于 Web 的气象数据可视化分析系统》的前置数据处理阶段，以数据维度为主线完成 NOAA ISD 与 GHCN-Daily 的采集、探查、清洗、标准化、数仓建模与 ADS 预聚合，并落库 MySQL、写入 Redis 缓存。</p>
+          <div class="hero-tags">
+            <span>300 个气象站</span><span>33 个省级行政区</span><span>2015–2024</span><span>12,174,997 行原始报文</span><span>11,672,300 行清洗后记录</span>
+          </div>
+          <div class="hero-actions">
+            <a class="btn primary" href="#/map">探索站点地图 →</a>
+            <a class="btn ghost" href="#/station">查看单站画像</a>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <svg viewBox="0 0 430 240">
+            <defs>
+              <radialGradient id="heroGlow" cx="68%" cy="32%" r="78%"><stop offset="0%" stop-color="#2dd4bf" stop-opacity=".32"/><stop offset="100%" stop-color="#0b1f33" stop-opacity="0"/></radialGradient>
+              <linearGradient id="heroLine" x1="0" x2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".1"/><stop offset=".45" stop-color="#2dd4bf"/><stop offset="1" stop-color="#7dd3fc"/></linearGradient>
+              <linearGradient id="heroArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".26"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient>
+            </defs>
+            <rect x="20" y="6" width="400" height="228" rx="22" fill="url(#heroGlow)"/>
+            <g fill="none" stroke="#9dd6e8" stroke-opacity=".16">
+              <circle cx="290" cy="108" r="42"/><circle cx="290" cy="108" r="78"/><circle cx="290" cy="108" r="116"/>
+            </g>
+            <g stroke="#7dd3fc" stroke-opacity=".22"><line x1="40" y1="60" x2="400" y2="60"/><line x1="40" y1="112" x2="400" y2="112"/><line x1="40" y1="164" x2="400" y2="164"/></g>
+            <path d="M42 181 C84 160 108 168 140 148 S196 136 228 109 S288 112 320 84 S370 78 398 48 L398 196 L42 196 Z" fill="url(#heroArea)"/>
+            <path d="M42 181 C84 160 108 168 140 148 S196 136 228 109 S288 112 320 84 S370 78 398 48" fill="none" stroke="url(#heroLine)" stroke-width="3" stroke-linecap="round"/>
+            <g fill="#0b1f33" stroke="#2dd4bf" stroke-width="2.2">
+              <circle cx="140" cy="148" r="4.4"/><circle cx="228" cy="109" r="4.4"/><circle cx="320" cy="84" r="4.4"/><circle cx="398" cy="48" r="5"/>
+            </g>
+            <g>
+              <rect x="44" y="28" width="112" height="38" rx="11" fill="#ffffff" fill-opacity=".09" stroke="#ffffff" stroke-opacity=".16"/>
+              <text x="58" y="44" fill="#9dd6e8" font-size="9" font-family="sans-serif">清洗后观测</text>
+              <text x="58" y="58" fill="#ffffff" font-size="14" font-weight="700" font-family="sans-serif">11,672,300</text>
+            </g>
+            <g>
+              <rect x="306" y="176" width="92" height="38" rx="11" fill="#ffffff" fill-opacity=".09" stroke="#ffffff" stroke-opacity=".16"/>
+              <text x="320" y="192" fill="#9dd6e8" font-size="9" font-family="sans-serif">全国站点</text>
+              <text x="320" y="206" fill="#ffffff" font-size="14" font-weight="700" font-family="sans-serif">300 站</text>
+            </g>
+            <g transform="translate(238 30)">
+              <circle cx="24" cy="22" r="22" fill="#2dd4bf" fill-opacity=".16" stroke="#5eead4" stroke-opacity=".5"/>
+              <path d="M12 25h20a7 7 0 0 0 1-13.9A10 10 0 0 0 14.5 9 8 8 0 0 0 12 25z" fill="#5eead4" fill-opacity=".85"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="ovKpis"></div>
+
+      <div class="card mt18">
+        <div class="card-head"><div><h3>数据加工链路</h3><p class="sub">从原始报文到可服务 ADS 的六个阶段</p></div><span class="badge teal">Python 全流程</span></div>
+        <div class="pipeline" id="ovPipeline"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h3>清洗后要素有效率</h3><p class="sub">虚线为 95% 目标；小字为原始有效率</p></div></div>
+          <div id="ovValidity"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h3>各年入库观测行数</h3><p class="sub">dwd_obs_hourly · 按北京时间年度 RANGE 分区</p></div><span class="badge">11,672,300 行</span></div>
+          <div id="ovYearBars"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h3>数仓分层产出</h3><p class="sub">DIM → DWD → DWS → ADS · MySQL 12 张表</p></div></div>
+          <div id="ovLayers" class="layer-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h3>数据源与交付物</h3><p class="sub">全部由可复现代码与脚本生成，大文件不进入 Git 仓库</p></div></div>
+          <div class="source-grid" id="ovSources"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：站点地图 ===== -->
+    <section id="view-map" class="view">
+      <div class="map-layout">
+        <div class="card map-card">
+          <div class="card-head map-head">
+            <div><h3>全国站点分布</h3><p class="sub" id="mapCount">300 个国家级气象站</p></div>
+            <div class="map-controls">
+              <div class="seg" id="mapMetric"></div>
+              <select id="mapProvince" class="ctl" aria-label="按省份筛选"></select>
+              <input id="mapSearch" class="ctl" type="search" placeholder="搜索站名 / 城市 / 省份 / 编号" aria-label="搜索站点">
+            </div>
+          </div>
+          <div class="map-wrap">
+            <svg id="chinaMap" viewBox="0 0 1000 706" role="img" aria-label="全国气象站点分布图"></svg>
+            <div class="map-legend" id="mapLegend"></div>
+            <div class="map-hint">悬停查看 · 点击站点进入画像</div>
+          </div>
+        </div>
+        <aside class="map-side">
+          <div class="card focus-card" id="mapFocus"></div>
+          <div class="card">
+            <div class="card-head"><h3>省域站点数</h3><span class="badge">TOP 10</span></div>
+            <div id="mapProvBars"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===== 视图：单站画像 ===== -->
+    <section id="view-station" class="view">
+      <div class="station-toolbar card">
+        <label for="stSelect">选择站点</label>
+        <select id="stSelect" class="ctl" aria-label="选择站点"></select>
+        <div class="quick-chips" id="stChips"></div>
+      </div>
+      <div class="card station-hero" id="stHero"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h3>月气候态</h3><p class="sub">柱=降水量 mm · 折线=平均气温 ℃ · 下图为相对湿度 %</p></div></div>
+          <div id="stClimate"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h3>要素相关矩阵</h3><p class="sub">Pearson r · 蓝色负相关 / 红色正相关</p></div></div>
+          <div id="stCorr"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h3>逐年变化</h3><p class="sub">dws_annual_station · 2015–2024</p></div></div>
+          <div id="stAnnual"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h3>要素统计摘要</h3><p class="sub">ads_stats_summary 预聚合</p></div></div>
+          <div style="overflow-x:auto" id="stStats"></div>
+        </div>
+      </div>
+      <div class="card mt18">
+        <div class="card-head"><div><h3>日气温序列 · LTTB 抽样</h3><p class="sub">2000 点抽样序列，保留峰谷形态用于 Web 折线渲染</p></div><span class="badge" id="stDailyNote"></span></div>
+        <div id="stDaily"></div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：全国趋势 ===== -->
+    <section id="view-national" class="view">
+      <div class="kpi-grid" id="natKpis"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h3>全国年平均气温</h3><p class="sub">站点算术平均 · 虚线为线性趋势</p></div><span class="badge warm" id="natTrendBadge"></span></div>
+          <div id="natTemp"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h3>全国年平均降水量</h3><p class="sub">172 个有降水观测站点的均值</p></div></div>
+          <div id="natPrecip"></div>
+        </div>
+      </div>
+      <div class="card mt18">
+        <div class="card-head">
+          <div><h3>省域 × 月份气候态热力图</h3><p class="sub">按省域年均温从高到低排列 · 悬停查看当月气温与降水</p></div>
+          <div class="seg" id="provHeatToggle"><button data-metric="temp" class="active">月均温</button><button data-metric="precip">月降水</button></div>
+        </div>
+        <div class="heat-scroll"><div class="prov-heat" id="provHeat"></div></div>
+        <div class="heat-legend" id="provHeatLegend"></div>
+      </div>
+      <div class="grid-2">
+        <div class="card"><div class="card-head"><h3>最暖省份 TOP 8</h3><span class="badge warm">年均温 ℃</span></div><div id="natWarm"></div></div>
+        <div class="card"><div class="card-head"><h3>最湿润省份 TOP 8</h3><span class="badge teal">年均降水量 mm</span></div><div id="natWet"></div></div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：极值榜单 ===== -->
+    <section id="view-extremes" class="view">
+      <div class="ex-tabs" id="exTabs"></div>
+      <div id="exContent"></div>
+    </section>
+
+    <!-- ===== 视图：数据质量 ===== -->
+    <section id="view-quality" class="view">
+      <div class="kpi-grid" id="qlKpis"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h3>清洗前后要素有效率</h3><p class="sub">浅色=原始有效率 · 深色=清洗后 · 虚线=95% 目标</p></div></div>
+          <div id="qlValid"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h3>字段级插补量</h3><p class="sub">≤3h 短缺口线性插补；降水与风向永不插补</p></div></div>
+          <div id="qlImpute"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h3>LTTB 抽样点数—重构误差</h3><p class="sub">300 站日气温序列 · 线性插值重构 RMSE / 序列极差</p></div></div>
+          <div class="lttb-kpis" id="qlLttbKpi"></div>
+          <div id="qlLttb"></div>
+          <div class="chart-legend" id="qlLttbLegend"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h3>质控与插补规则</h3><p class="sub">先溯源、再过滤；可疑保留标注；异常置空可回溯</p></div></div>
+          <div style="overflow-x:auto" id="qlRules"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card warn">
+          <div class="card-head"><div><h3>已知局限与如实披露</h3><p class="sub">实测与计划存在偏差时选择记录原因，而非修改数据</p></div></div>
+          <ul class="limit-list" id="qlLimits"></ul>
+        </div>
+        <div class="card okcard">
+          <div class="card-head"><div><h3>验证与运行状态</h3><p class="sub">交叉校验、单元测试、存储与缓存</p></div></div>
+          <div class="verify-list" id="qlVerify"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：接口与交付 ===== -->
+    <section id="view-api" class="view">
+      <div class="card">
+        <div class="card-head"><div><h3>ADS 数据服务接口</h3><p class="sub">统一响应包裹 code / message / data；样例均由真实 ADS 数据导出</p></div><span class="badge teal">8 个接口 · 7 个样例</span></div>
+        <div style="overflow-x:auto"><table class="tbl endpoint-table" id="apiTable"></table></div>
+      </div>
+      <div class="grid-2">
+        <div class="card"><div class="card-head"><h3>Redis 键规范</h3><span class="badge teal">3,335 键 · TTL 86,400s</span></div><div id="apiRedis"></div></div>
+        <div class="card"><div class="card-head"><h3>MySQL 表与分层行数</h3><span class="badge">weather_dw · 12 表</span></div><div class="db-grid" id="apiMysql"></div></div>
+      </div>
+      <div class="card mt18">
+        <div class="card-head"><div><h3>交付物清单</h3><p class="sub">代码仓库、报告、口径文档与样例</p></div></div>
+        <div class="deliver-grid" id="apiDeliver"></div>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      数据来源：NOAA ISD / GHCN-Daily · 底图：DataV 省级行政区划（简化后内嵌）· 所有指标来自流水线实际输出（ads / dws Parquet 与 reports JSON）。<br>
+      本页面由 <code>scripts/build_dashboard.py</code> 自动生成，单文件自包含、无外部依赖；生成时间 <span id="footGen">—</span>。
+    </div>
+  </main>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<!-- ===== 样例 JSON 弹窗 ===== -->
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div><b id="modalTitle">样例</b><span id="modalSub"></span></div>
+      <div class="modal-actions">
+        <button class="btn line sm" id="modalCopy">复制 JSON</button>
+        <button class="btn line sm" id="modalClose">关闭</button>
+      </div>
+    </div>
+    <pre class="modal-code" id="modalCode"></pre>
+  </div>
+</div>
+
+<script>
+const D = __DASH_DATA__;
+/* ================= 基础工具 ================= */
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(Number(v))) ? '—' : Number(v).toFixed(d);
+const fmtInt = (v) => (v === null || v === undefined || Number.isNaN(Number(v))) ? '—' : Number(v).toLocaleString('en-US');
+const pct = (v, d = 1) => (v === null || v === undefined) ? '—' : Number(v).toFixed(d) + '%';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function hex2rgb(h) {
+  h = h.replace('#', '');
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+function colorAt(v, stops) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return '#cbd5e1';
+  v = Number(v);
+  if (v <= stops[0][0]) return stops[0][1];
+  const last = stops[stops.length - 1];
+  if (v >= last[0]) return last[1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i], b = stops[i + 1];
+    if (v >= a[0] && v <= b[0]) {
+      const t = (v - a[0]) / (b[0] - a[0] || 1);
+      const ca = hex2rgb(a[1]), cb = hex2rgb(b[1]);
+      return `rgb(${Math.round(ca[0] + (cb[0] - ca[0]) * t)},${Math.round(ca[1] + (cb[1] - ca[1]) * t)},${Math.round(ca[2] + (cb[2] - ca[2]) * t)})`;
+    }
+  }
+  return last[1];
+}
+function gradientCss(stops) {
+  const a = stops[0][0], b = stops[stops.length - 1][0];
+  return 'linear-gradient(90deg,' + stops.map(([v, c]) => `${c} ${Math.round((v - a) / (b - a || 1) * 100)}%`).join(',') + ')';
+}
+const ST = Object.fromEntries(D.stations.map(s => [s.id, s]));
+const FEATURED_ALIAS = Object.fromEntries(D.featured.map(f => [f.id, f.alias]));
+const state = { provHeatMetric: 'temp', extKey: null };
+
+/* ================= 提示框 ================= */
+const tipEl = $('#tooltip');
+function moveTip(ev, html) {
+  tipEl.innerHTML = html;
+  tipEl.classList.add('show');
+  const pad = 14, r = tipEl.getBoundingClientRect();
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - pad;
+  if (y + r.height > window.innerHeight - 8) y = ev.clientY - r.height - pad;
+  tipEl.style.left = Math.max(6, x) + 'px';
+  tipEl.style.top = Math.max(6, y) + 'px';
+}
+function hideTip() { tipEl.classList.remove('show'); }
+function bindTip(el, htmlFn) {
+  el.addEventListener('mousemove', ev => moveTip(ev, htmlFn(ev)));
+  el.addEventListener('mouseleave', hideTip);
+}
+function bindChartTips(el, tips) {
+  $$('.hit', el).forEach(h => {
+    h.addEventListener('mousemove', ev => moveTip(ev, tips[+h.dataset.i]));
+    h.addEventListener('mouseleave', hideTip);
+  });
+}
+
+/* ================= 通用 SVG 图表 ================= */
+let chartUid = 0;
+function niceTicks(lo, hi, n = 4) {
+  const out = [];
+  for (let i = 0; i <= n; i++) out.push(lo + (hi - lo) * i / n);
+  return out;
+}
+function barChart(el, labels, values, o = {}) {
+  const w = o.w || 620, h = o.h || 260, ml = o.ml || 52, mr = o.mr || 16, mt = 20, mb = 34;
+  const nums = values.filter(v => v !== null && v !== undefined).map(Number);
+  if (!nums.length) { el.innerHTML = '<div class="muted-box">暂无数据</div>'; return; }
+  let lo = o.lo !== undefined ? o.lo : 0;
+  let hi = o.hi !== undefined ? o.hi : Math.max(...nums);
+  if (o.hi === undefined) hi = hi * 1.14 || 1;
+  if (o.lo === undefined && !o.min0) lo = Math.min(...nums) * 0.92;
+  const x = i => ml + (w - ml - mr) * (i + 0.5) / labels.length;
+  const y = v => mt + (h - mt - mb) * (1 - (v - lo) / (hi - lo || 1));
+  const bw = Math.min(o.barW || 30, (w - ml - mr) / labels.length * 0.56);
+  let s = `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">`;
+  const ticks = niceTicks(lo, hi, 4);
+  ticks.forEach(t => {
+    const yy = y(t);
+    s += `<line class="grid-line" x1="${ml}" y1="${yy}" x2="${w - mr}" y2="${yy}"/>`;
+    s += `<text class="axis-label" x="${ml - 8}" y="${yy + 3.5}" text-anchor="end">${o.yFmt ? o.yFmt(t) : fmt(t, o.yDec ?? 0)}</text>`;
+  });
+  s += `<line class="axis-line" x1="${ml}" y1="${h - mb}" x2="${w - mr}" y2="${h - mb}"/>`;
+  const tips = [];
+  labels.forEach((lab, i) => {
+    const v = values[i];
+    const xx = x(i);
+    if (v !== null && v !== undefined) {
+      const yy = y(v), bh = Math.max(1, h - mb - yy);
+      s += `<rect x="${xx - bw / 2}" y="${yy}" width="${bw}" height="${bh}" rx="4" fill="${o.color || '#2563eb'}" fill-opacity=".9"/>`;
+      if (o.valueLabels !== false) s += `<text x="${xx}" y="${yy - 5}" text-anchor="middle" font-size="9.5" fill="#64748b">${fmt(v, o.dec ?? 0)}${o.unit || ''}</text>`;
+    }
+    s += `<text class="axis-label" x="${xx}" y="${h - 12}" text-anchor="middle">${esc(lab)}</text>`;
+    tips.push(o.tip ? o.tip(i) : `<div class="tip-title">${esc(lab)}</div><div class="tip-grid">${fmt(v, o.dec ?? 0)}${o.unit || ''}</div>`);
+    s += `<rect class="hit" data-i="${i}" x="${ml + (w - ml - mr) * i / labels.length}" y="${mt}" width="${(w - ml - mr) / labels.length}" height="${h - mt - mb}"/>`;
+  });
+  s += '</svg>';
+  el.innerHTML = s;
+  bindChartTips(el, tips);
+}
+function lineChart(el, labels, values, o = {}) {
+  const w = o.w || 620, h = o.h || 270, ml = o.ml || 48, mr = o.mr || 18, mt = o.mt || 20, mb = o.mb || 34;
+  const nums = values.filter(v => v !== null && v !== undefined).map(Number);
+  if (!nums.length) { el.innerHTML = '<div class="muted-box">暂无数据</div>'; return; }
+  let lo, hi;
+  if (o.yDomain) { lo = o.yDomain[0]; hi = o.yDomain[1]; }
+  else { lo = Math.min(...nums); hi = Math.max(...nums); const pad = (hi - lo || 1) * 0.16; lo -= pad; hi += pad; }
+  const n = labels.length;
+  const x = i => ml + (w - ml - mr) * (n === 1 ? 0.5 : i / (n - 1));
+  const y = v => mt + (h - mt - mb) * (1 - (v - lo) / (hi - lo || 1));
+  const col = o.color || '#0d9488';
+  const gid = 'grad' + (++chartUid);
+  let s = `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">`;
+  s += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".24"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
+  const ticks = niceTicks(lo, hi, o.tickN || 4);
+  ticks.forEach(t => {
+    const yy = y(t);
+    s += `<line class="grid-line" x1="${ml}" y1="${yy}" x2="${w - mr}" y2="${yy}"/>`;
+    if (!o.hideY) s += `<text class="axis-label" x="${ml - 8}" y="${yy + 3.5}" text-anchor="end">${fmt(t, o.yDec ?? 1)}</text>`;
+  });
+  s += `<line class="axis-line" x1="${ml}" y1="${h - mb}" x2="${w - mr}" y2="${h - mb}"/>`;
+  const pts = labels.map((lab, i) => [x(i), y(values[i])]);
+  if (o.area !== false && nums.length > 1) {
+    s += `<path d="M${pts[0][0].toFixed(1)},${(h - mb)} L${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L')} L${pts[pts.length - 1][0].toFixed(1)},${(h - mb)} Z" fill="url(#${gid})"/>`;
+  }
+  if (o.trend) {
+    const tp = o.trend.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' L');
+    s += `<path d="M${tp}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  }
+  s += `<path d="M${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L')}" fill="none" stroke="${col}" stroke-width="${o.strokeWidth || 2.5}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  pts.forEach((p, i) => {
+    s += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${o.r || 3.2}" fill="#fff" stroke="${col}" stroke-width="2"/>`;
+    if (o.valueLabels) s += `<text x="${p[0].toFixed(1)}" y="${(p[1] - 8).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#64748b">${fmt(values[i], o.dec ?? 1)}</text>`;
+  });
+  const tips = [];
+  labels.forEach((lab, i) => {
+    if (!o.noX) s += `<text class="axis-label" x="${x(i)}" y="${h - 11}" text-anchor="middle">${esc(lab)}</text>`;
+    tips.push(o.tip ? o.tip(i) : `<div class="tip-title">${esc(lab)}</div><div class="tip-grid">${fmt(values[i], o.dec ?? 1)}${o.unit || ''}</div>`);
+    const bandW = (w - ml - mr) / Math.max(1, n - (o.noX ? 0 : 0));
+    const hx = ml + (w - ml - mr) * i / n;
+    s += `<rect class="hit" data-i="${i}" x="${hx}" y="${mt}" width="${(w - ml - mr) / n}" height="${h - mt - mb}"/>`;
+  });
+  s += '</svg>';
+  el.innerHTML = s;
+  bindChartTips(el, tips);
+}
+function dualChart(el, labels, bars, line, o = {}) {
+  const w = o.w || 640, h = o.h || 280, ml = 46, mr = 48, mt = 22, mb = 32;
+  const barNums = bars.filter(v => v !== null && v !== undefined).map(Number);
+  const lineNums = line.filter(v => v !== null && v !== undefined).map(Number);
+  if (!barNums.length && !lineNums.length) { el.innerHTML = '<div class="muted-box">暂无数据</div>'; return; }
+  const bHi = barNums.length ? Math.max(...barNums) * 1.16 || 1 : 1;
+  let lLo = lineNums.length ? Math.min(...lineNums) : 0, lHi = lineNums.length ? Math.max(...lineNums) : 1;
+  const lPad = (lHi - lLo || 1) * 0.18; lLo -= lPad; lHi += lPad;
+  const n = labels.length;
+  const x = i => ml + (w - ml - mr) * (i + 0.5) / n;
+  const yb = v => mt + (h - mt - mb) * (1 - v / bHi);
+  const yl = v => mt + (h - mt - mb) * (1 - (v - lLo) / (lHi - lLo || 1));
+  const bw = Math.min(24, (w - ml - mr) / n * 0.48);
+  const barCol = o.barColor || '#93c5fd', lineCol = o.lineColor || '#f97316';
+  let s = `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">`;
+  niceTicks(lLo, lHi, 4).forEach(t => {
+    const yy = yl(t);
+    s += `<line class="grid-line" x1="${ml}" y1="${yy}" x2="${w - mr}" y2="${yy}"/>`;
+    s += `<text class="axis-label" x="${ml - 7}" y="${yy + 3.5}" text-anchor="end">${fmt(t, o.lineDec ?? 1)}</text>`;
+  });
+  niceTicks(0, bHi, 4).forEach(t => {
+    s += `<text class="axis-label" x="${w - mr + 7}" y="${yb(t) + 3.5}" text-anchor="start">${fmt(t, 0)}</text>`;
+  });
+  s += `<text x="${ml}" y="11" font-size="10" fill="${lineCol}" font-weight="700">${o.lineUnit || '℃'}</text>`;
+  s += `<text x="${w - mr}" y="11" font-size="10" fill="#3b82f6" font-weight="700" text-anchor="end">${o.barUnit || 'mm'}</text>`;
+  s += `<line class="axis-line" x1="${ml}" y1="${h - mb}" x2="${w - mr}" y2="${h - mb}"/>`;
+  labels.forEach((lab, i) => {
+    if (bars[i] !== null && bars[i] !== undefined) {
+      const yy = yb(bars[i]), bh = Math.max(1, h - mb - yy);
+      s += `<rect x="${x(i) - bw / 2}" y="${yy}" width="${bw}" height="${bh}" rx="3.5" fill="${barCol}" fill-opacity=".82"/>`;
+    }
+  });
+  let path = '', started = false;
+  labels.forEach((lab, i) => {
+    if (line[i] === null || line[i] === undefined) return;
+    const px = x(i), py = yl(line[i]);
+    path += (started ? ' L' : 'M') + px.toFixed(1) + ',' + py.toFixed(1);
+    started = true;
+  });
+  s += `<path d="${path}" fill="none" stroke="${lineCol}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  labels.forEach((lab, i) => {
+    if (line[i] !== null && line[i] !== undefined) s += `<circle cx="${x(i)}" cy="${yl(line[i]).toFixed(1)}" r="3.3" fill="#fff" stroke="${lineCol}" stroke-width="2"/>`;
+    s += `<text class="axis-label" x="${x(i)}" y="${h - 11}" text-anchor="middle">${esc(lab)}</text>`;
+  });
+  const tips = [];
+  labels.forEach((lab, i) => {
+    tips.push(o.tip ? o.tip(i) : '');
+    s += `<rect class="hit" data-i="${i}" x="${ml + (w - ml - mr) * i / n}" y="${mt}" width="${(w - ml - mr) / n}" height="${h - mt - mb}"/>`;
+  });
+  s += '</svg>';
+  el.innerHTML = s;
+  bindChartTips(el, tips);
+}
+
+/* ================= 导航路由 ================= */
+const VIEW_META = {
+  overview: { title: '总览', sub: '数据全链路与核心指标' },
+  map: { title: '站点地图', sub: '300 个国家级气象站空间分布与指标着色' },
+  station: { title: '单站画像', sub: '月气候态 · 相关矩阵 · 逐年变化 · LTTB 日序列' },
+  national: { title: '全国趋势', sub: '2015–2024 年气温、降水与省域气候态' },
+  extremes: { title: '极值榜单', sub: '各要素历史极值 TOP 10' },
+  quality: { title: '数据质量', sub: '清洗、插补、LTTB 抽样与交叉校验' },
+  api: { title: '接口与交付', sub: 'ADS 数据服务契约、缓存与文件清单' }
+};
+function parseHash() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [v, q] = h.split('?');
+  return { view: v || 'overview', params: new URLSearchParams(q || '') };
+}
+function route() {
+  const { view: raw, params } = parseHash();
+  const view = VIEW_META[raw] ? raw : 'overview';
+  const meta = VIEW_META[view];
+  $$('.view').forEach(sec => sec.classList.toggle('active', sec.id === 'view-' + view));
+  $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
+  $('#pageTitle').textContent = meta.title;
+  $('#pageSub').textContent = meta.sub;
+  document.title = meta.title + ' · 气象数据前置处理可视化看板';
+  $('#sidebar').classList.remove('open');
+  hideTip();
+  if (view === 'station') renderStation(params);
+  else $('#globalStation').value = '';
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+/* ================= 总览 ================= */
+const KICON = {
+  db: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg>',
+  layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>'
+};
+const VAL_INFO = [
+  ['temp_c', '气温', 'TMP'], ['dew_c', '露点', 'DEW'], ['rh_pct', '相对湿度', null],
+  ['wind_speed_ms', '风速', 'WND'], ['vis_km', '能见度', 'VIS'], ['slp_hpa', '海平面气压', 'SLP']
+];
+function renderOverview() {
+  const c = D.clean;
+  const kpis = [
+    ['db', 'tone-blue', '原始观测记录', fmtInt(c.rows_parsed), '行', 'NOAA ISD 2,999 个文件 · 约 4.74 GB'],
+    ['layers', 'tone-teal', '标准化观测明细', fmtInt(c.rows_final), '行', `去重 ${fmtInt(c.duplicates_removed)} 行 · 插补 ${c.imputed_pct}%`],
+    ['pin', 'tone-amber', '覆盖站点 / 省级行政区', fmtInt(D.meta.station_count), '站', `${D.meta.province_count} 个省级行政区 · 2015–2024`],
+    ['bolt', 'tone-violet', 'ADS 预聚合', '1,831,095', '行', 'MySQL 12 表 · Redis 3,335 键']
+  ];
+  $('#ovKpis').innerHTML = kpis.map(([ic, tone, label, val, unit, note]) => `
+    <div class="kpi">
+      <div class="kpi-ico ${tone}">${KICON[ic]}</div>
+      <div class="kpi-body"><div class="kpi-label">${label}</div><div class="kpi-val">${val}<small>${unit}</small></div><div class="kpi-note">${note}</div></div>
+    </div>`).join('');
+
+  const steps = [
+    ['01', '#2563eb', '多源采集', '12,174,997', '行原始报文', 'ISD 2,999 文件 + GHCN 175 站'],
+    ['02', '#0d9488', '清洗标准化', '11,672,300', '行 DWD 明细', '去重 · 规则质控 · ≤3h 插补'],
+    ['03', '#0891b2', 'DWD 入库', '11,672,300', '行 · 10 年分区', 'MySQL LOAD DATA · 北京时间分区'],
+    ['04', '#7c3aed', 'DWS 汇总', '1,120,946', '行', '日 108.2 万 · 月 3.6 万 · 年 2,999'],
+    ['05', '#d97706', 'ADS 预聚合', '1,831,095', '行 · 7 张表', '地图/热力/统计/相关/极值/趋势'],
+    ['06', '#e11d48', '缓存与报告', '3,335', '个 Redis 键', 'TTL 24h · 7 接口样例 · PDF 报告']
+  ];
+  $('#ovPipeline').innerHTML = steps.map(([n, col, title, main, unit, desc]) => `
+    <div class="pipe-step" style="--pc:${col}"><span class="pnum">STEP ${n}</span><b>${title}</b><span class="pmain">${main}</span><span class="punit">${unit}</span><div class="pdesc">${desc}</div></div>`).join('');
+
+  $('#ovValidity').innerHTML = VAL_INFO.map(([k, name, rawKey]) => {
+    const v = c.valid_after[k];
+    const raw = rawKey && D.profile.elements && D.profile.elements[rawKey] ? D.profile.elements[rawKey].valid_pct : null;
+    return `<div class="val-row">
+      <div class="val-name">${name}</div>
+      <div class="val-track"><div class="val-fill ${v < 95 ? 'low' : ''}" style="width:${v}%"></div><div class="val-target"></div></div>
+      <div class="val-val">${pct(v, 2)}<small>${raw !== null ? '原始 ' + pct(raw, 2) : '—'}</small></div>
+    </div>`;
+  }).join('');
+
+  const years = Object.keys(D.mysql.dwd_years).sort();
+  const yvals = years.map(y => D.mysql.dwd_years[y]);
+  barChart($('#ovYearBars'), years.map(y => y.slice(2)), yvals, {
+    w: 600, h: 285, lo: 1000000, hi: 1220000, color: '#3b82f6', dec: 0, barW: 30,
+    yFmt: t => (t / 10000).toFixed(0) + '万', valueLabels: false,
+    tip: i => `<div class="tip-title">${years[i]} 年</div><div class="tip-grid">入库 <b>${fmtInt(yvals[i])}</b> 行<br><span style="color:#94a3b8">纵轴自 1,000,000 起</span></div>`
+  });
+
+  const layers = [
+    ['DIM', '#64748b', '站点维表 dim_station', '300 站基础信息、经纬度、海拔、省份', '300', '行', '1 张表'],
+    ['DWD', '#2563eb', '观测明细 dwd_obs_hourly', '清洗后标准化观测，按北京时间年度 RANGE 分区', '11,672,300', '行', '10 个分区'],
+    ['DWS', '#0d9488', '汇总 dws_daily / monthly / annual', '日 1,082,008 · 月 35,939 · 年 2,999', '1,120,946', '行', '3 张表'],
+    ['ADS', '#d97706', '应用预聚合 ads_*', '7 张表，直接服务地图、图表、接口与缓存', '1,831,095', '行', '7 张表']
+  ];
+  $('#ovLayers').innerHTML = layers.map(([tag, col, title, desc, num, unit, sub]) => `
+    <div class="layer-row"><span class="layer-tag" style="background:${col}">${tag}</span>
+      <div class="layer-info"><b>${title}</b><span>${desc}</span></div>
+      <div class="layer-num">${num}<small>${unit} · ${sub}</small></div></div>`).join('');
+
+  const sources = [
+    ['SOURCE 01', 'NOAA ISD 逐时观测', '原始文件 2,999 个（约 4.74 GB），解析 12,174,997 行；中国站以 FM-12 3h/6h 报文为主。', ['FM-15', 'FM-12', 'FM-16', 'S3 镜像']],
+    ['SOURCE 02', 'NOAA GHCN-Daily', '匹配 175 站、解析 628,730 行日值；PRCP 作为日/月/年降水主口径，AWND 全空。', ['175 匹配站', '428,222 条 PRCP', '2015–2024']],
+    ['SOURCE 03', '站点元数据与区划', '站点历史清单、GHCN 站点表与 33 个省级行政区站点分布；WGS84 经纬度 + 海拔。', ['300 站', '33 省级行政区', 'dim_station']],
+    ['DELIVERABLES', '代码、报告与样例', 'Python 全流程代码、SQL DDL、复现脚本、6 项单元测试、7 张图、7 个接口 JSON 样例、10 页实践报告。', ['代码仓库', '质量报告', '接口契约', '实践报告 PDF']]
+  ];
+  $('#ovSources').innerHTML = sources.map(([tag, title, desc, chips]) => `
+    <div class="source-tile"><div class="stag">${tag}</div><b>${title}</b><p>${desc}</p><div class="schips">${chips.map(c => `<span>${c}</span>`).join('')}</div></div>`).join('');
+}
+
+/* ================= 地图 ================= */
+const MAP_METRICS = {
+  temp: { label: '年均温', unit: '℃', dec: 1, get: s => s.t, stops: [[-15, '#2563eb'], [0, '#38bdf8'], [15, '#fbbf24'], [27, '#f97316'], [40, '#dc2626']] },
+  precip: { label: '年降水', unit: ' mm', dec: 0, get: s => s.p, stops: [[300, '#e0f2fe'], [800, '#7dd3fc'], [1500, '#2563eb'], [2200, '#1e3a8a']] },
+  rh: { label: '年均湿度', unit: '%', dec: 0, get: s => s.h, stops: [[25, '#fef3c7'], [45, '#7dd3fc'], [65, '#0ea5e9'], [85, '#075985']] },
+  wind: { label: '年均风速', unit: ' m/s', dec: 1, get: s => s.w, stops: [[1, '#ede9fe'], [2.5, '#c4b5fd'], [4, '#7c3aed'], [7, '#4c1d95']] },
+  comp: { label: '完整度', unit: '%', dec: 1, get: s => s.comp, stops: [[0, '#fecaca'], [50, '#fde68a'], [90, '#86efac'], [100, '#0d9488']] }
+};
+const mapState = { metric: 'temp', province: '', q: '', focus: null };
+function stationTip(s) {
+  return `<div class="tip-title">${esc(s.name)} <span style="font-weight:500;color:#93c5fd">${esc(s.prov)}</span></div>
+    <div class="tip-sub">${s.id} · ${s.lat}°N, ${s.lon}°E · 海拔 ${s.elev ?? '—'} m</div>
+    <div class="tip-grid">年均温 <b>${fmt(s.t, 2)}℃</b> · 年降水 <b>${s.p != null ? fmt(s.p, 0) + ' mm' : '—'}</b><br>相对湿度 <b>${fmt(s.h, 1)}%</b> · 风速 <b>${fmt(s.w, 2)} m/s</b> · 完整度 <b>${fmt(s.comp, 1)}%</b></div>`;
+}
+function setMapFocus(sid) {
+  const s = ST[sid]; if (!s) return;
+  mapState.focus = sid;
+  const alias = FEATURED_ALIAS[sid];
+  $('#mapFocus').innerHTML = `
+    <div class="focus-top"><span class="tag">${alias ? '代表站 · ' + alias : '聚焦站点'}</span><span class="badge">${esc(s.prov)}</span></div>
+    <h3>${esc(s.name)}</h3>
+    <div class="focus-meta">${s.id} · ${s.lat}°N, ${s.lon}°E · 海拔 ${s.elev ?? '—'} m<br>最新观测 ${s.latest || '—'}</div>
+    <div class="focus-grid">
+      <div class="mini-stat"><span>年均气温</span><b>${fmt(s.t, 2)} <small>℃</small></b></div>
+      <div class="mini-stat"><span>年降水量</span><b>${s.p != null ? fmt(s.p, 0) + ' <small>mm</small>' : '—'}</b></div>
+      <div class="mini-stat"><span>年均相对湿度</span><b>${fmt(s.h, 1)} <small>%</small></b></div>
+      <div class="mini-stat"><span>年均风速</span><b>${fmt(s.w, 2)} <small>m/s</small></b></div>
+      <div class="mini-stat"><span>数据完整度</span><b>${fmt(s.comp, 1)} <small>%</small></b></div>
+      <div class="mini-stat"><span>省级行政区</span><b style="font-size:12px">${esc(s.prov)}</b></div>
+    </div>
+    <button class="btn primary" style="width:100%;justify-content:center" onclick="location.hash='#/station?id=${s.id}'">查看站点画像 →</button>`;
+}
+function updateMapLegend(m, mn, mx) {
+  $('#mapLegend').innerHTML = `<b>${m.label}</b><div class="legend-grad" style="background:${gradientCss(m.stops)}"></div>
+    <div class="legend-range"><span>${fmt(mn, m.dec)}${m.unit}</span><span>${fmt(mx, m.dec)}${m.unit}</span></div>`;
+}
+function drawMapDots() {
+  const m = MAP_METRICS[mapState.metric];
+  const vis = D.stations.filter(s => {
+    const hay = (s.name + ' ' + (FEATURED_ALIAS[s.id] || '') + ' ' + s.prov + ' ' + s.id).toLowerCase();
+    return (!mapState.province || s.prov === mapState.province) && (!mapState.q || hay.includes(mapState.q));
+  });
+  const vals = D.stations.map(m.get).filter(v => v !== null && v !== undefined);
+  const mn = Math.min(...vals), mx = Math.max(...vals);
+  const focused = mapState.focus;
+  $('#dotsG').innerHTML = vis.map(s => {
+    const v = m.get(s);
+    const col = v === null || v === undefined ? '#cbd5e1' : colorAt(v, m.stops);
+    const r = s.id === focused ? 6.2 : 4.5;
+    return `<circle class="station-dot" cx="${s.x}" cy="${s.y}" r="${r}" fill="${col}" fill-opacity="${v === null || v === undefined ? 0.5 : 0.93}" data-id="${s.id}"></circle>`;
+  }).join('');
+  const provs = new Set(vis.map(s => s.prov));
+  $('#mapCount').textContent = `显示 ${vis.length} / ${D.stations.length} 站 · ${provs.size} 个省级行政区 · 按${m.label}着色`;
+  $$('#dotsG .station-dot').forEach(dot => {
+    const s = ST[dot.dataset.id];
+    dot.addEventListener('mouseenter', () => { if (mapState.focus !== s.id) setMapFocus(s.id); });
+    dot.addEventListener('mousemove', ev => moveTip(ev, stationTip(s)));
+    dot.addEventListener('mouseleave', hideTip);
+    dot.addEventListener('click', () => { hideTip(); location.hash = '#/station?id=' + s.id; });
+  });
+  updateMapLegend(m, mn, mx);
+}
+function initMap() {
+  const svg = $('#chinaMap');
+  svg.setAttribute('viewBox', `0 0 ${D.geo.w} ${D.geo.h}`);
+  svg.innerHTML = `<g id="provG">${D.geo.paths.map(([name, d]) => `<path class="prov" d="${d}" data-name="${esc(name)}"></path>`).join('')}</g><g id="dotsG"></g>`;
+  $$('#provG .prov').forEach(p => bindTip(p, () => `<div class="tip-title">${esc(p.dataset.name)}</div><div class="tip-sub">省级行政区边界（简化底图）</div>`));
+  $('#mapMetric').innerHTML = Object.entries(MAP_METRICS).map(([k, m]) => `<button data-k="${k}" class="${k === mapState.metric ? 'active' : ''}">${m.label}</button>`).join('');
+  $('#mapMetric').addEventListener('click', e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    mapState.metric = b.dataset.k;
+    $$('#mapMetric button').forEach(x => x.classList.toggle('active', x === b));
+    drawMapDots();
+  });
+  const counts = {};
+  D.stations.forEach(s => counts[s.prov] = (counts[s.prov] || 0) + 1);
+  const provs = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  $('#mapProvince').innerHTML = `<option value="">全部省份（${provs.length}）</option>` + provs.map(p => `<option value="${esc(p)}">${esc(p)}（${counts[p]}）</option>`).join('');
+  $('#mapProvince').addEventListener('change', e => { mapState.province = e.target.value; drawMapDots(); });
+  $('#mapSearch').addEventListener('input', e => { mapState.q = e.target.value.trim().toLowerCase(); drawMapDots(); });
+  const maxC = counts[provs[0]];
+  $('#mapProvBars').innerHTML = provs.slice(0, 10).map(p => `
+    <div class="rank-row"><span class="rname" title="${esc(p)}">${esc(p)}</span>
+      <div class="rank-bar"><i style="width:${Math.round(counts[p] / maxC * 100)}%"></i></div>
+      <span class="rnum">${counts[p]}</span></div>`).join('') + `<div class="rank-note">其余 ${provs.length - 10} 个省级行政区共 ${D.stations.length - provs.slice(0, 10).reduce((a, p) => a + counts[p], 0)} 站</div>`;
+  setMapFocus('58457099999');
+  drawMapDots();
+}
+
+/* ================= 单站画像 ================= */
+const STAT_DEFS = {
+  temp_c: { n: '气温', u: '℃', dec: 2 }, precip_mm: { n: '降水', u: 'mm', dec: 2 },
+  rh_pct: { n: '相对湿度', u: '%', dec: 2 }, wind_speed_ms: { n: '风速', u: 'm/s', dec: 2 }, slp_hpa: { n: '海平面气压', u: 'hPa', dec: 2 }
+};
+const STAT_ORDER = ['temp_c', 'precip_mm', 'rh_pct', 'wind_speed_ms', 'slp_hpa'];
+const CORR_ELS = [
+  { k: 'temp_c', n: '气温', u: '℃' }, { k: 'rh_pct', n: '湿度', u: '%' }, { k: 'precip_mm', n: '降水', u: 'mm' },
+  { k: 'wind_speed_ms', n: '风速', u: 'm/s' }, { k: 'slp_hpa', n: '气压', u: 'hPa' }
+];
+function initStationControls() {
+  const groups = {};
+  D.stations.forEach(s => { (groups[s.prov] = groups[s.prov] || []).push(s); });
+  let html = '';
+  Object.keys(groups).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN')).forEach(p => {
+    html += `<optgroup label="${esc(p)}">` + groups[p].map(s => `<option value="${s.id}">${esc(s.name)} · ${esc(s.prov)}（${s.id}）</option>`).join('') + '</optgroup>';
+  });
+  $('#stSelect').innerHTML = html;
+  $('#stSelect').addEventListener('change', e => { location.hash = '#/station?id=' + e.target.value; });
+  $('#stChips').innerHTML = D.featured.map(f => `<button class="chip" data-id="${f.id}">${f.alias}</button>`).join('');
+  $('#stChips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]'); if (!b) return;
+    location.hash = '#/station?id=' + b.dataset.id;
+  });
+}
+function renderStation(params) {
+  let sid = params.get('id') || '58457099999';
+  if (!ST[sid]) sid = '58457099999';
+  stateStation = sid;
+  $('#stSelect').value = sid;
+  $('#globalStation').value = sid;
+  $$('#stChips .chip').forEach(b => b.classList.toggle('active', b.dataset.id === sid));
+  const s = ST[sid];
+  $('#stHero').innerHTML = `
+    <div class="st-top">
+      <div class="st-title"><span class="tag">${esc(s.prov)}${FEATURED_ALIAS[sid] ? ' · ' + FEATURED_ALIAS[sid] : ''}</span><h2>${esc(s.name)}</h2><p>${s.id} · ${s.lat}°N, ${s.lon}°E · 海拔 ${s.elev ?? '—'} m · 最新观测 ${s.latest || '—'}</p></div>
+      <div class="ring" style="--p:${clamp(s.comp ?? 0, 0, 100)}"><div><b>${fmt(s.comp, 1)}%</b><span>数据完整度</span></div></div>
+    </div>
+    <div class="st-metrics">
+      <div class="st-metric"><span>年均气温</span><b>${fmt(s.t, 2)}<small>℃</small></b></div>
+      <div class="st-metric"><span>年降水量</span><b>${s.p != null ? fmt(s.p, 0) + '<small>mm</small>' : '—'}</b></div>
+      <div class="st-metric"><span>年均相对湿度</span><b>${fmt(s.h, 1)}<small>%</small></b></div>
+      <div class="st-metric"><span>年均风速</span><b>${fmt(s.w, 2)}<small>m/s</small></b></div>
+    </div>`;
+  renderStationClimate(sid);
+  renderStationCorr(sid);
+  renderStationAnnual(sid);
+  renderStationStats(sid);
+  renderStationDaily(sid);
+}
+let stateStation = '58457099999';
+function renderStationClimate(sid) {
+  const h = D.heat[sid];
+  if (!h) { $('#stClimate').innerHTML = '<div class="muted-box">暂无月气候态数据</div>'; return; }
+  const labels = Array.from({ length: 12 }, (_, i) => (i + 1) + '月');
+  $('#stClimate').innerHTML = '<div id="stClimateMain"></div><div id="stClimateRh" style="margin-top:2px"></div>';
+  dualChart($('#stClimateMain'), labels, h.p, h.t, {
+    w: 640, h: 320, barColor: '#93c5fd', lineColor: '#f97316', barUnit: 'mm', lineUnit: '℃', lineDec: 1,
+    tip: i => `<div class="tip-title">${i + 1} 月 · 多年气候态</div><div class="tip-grid">平均气温 <b>${fmt(h.t[i], 1)}℃</b><br>平均降水 <b>${fmt(h.p[i], 1)} mm</b><br>相对湿度 <b>${fmt(h.h[i], 1)}%</b></div>`
+  });
+  lineChart($('#stClimateRh'), labels, h.h, {
+    w: 640, h: 132, ml: 46, mr: 48, mt: 12, mb: 20, color: '#0d9488', area: true,
+    yDomain: [0, 100], tickN: 2, noX: true, r: 2.6, strokeWidth: 2,
+    tip: i => `<div class="tip-title">${i + 1} 月 · 相对湿度</div><div class="tip-grid"><b>${fmt(h.h[i], 1)}%</b></div>`
+  });
+}
+function renderStationCorr(sid) {
+  const els = CORR_ELS;
+  const map = {};
+  (D.corr[sid] || []).forEach(([a, b, r, sp, n]) => { map[a + '|' + b] = { r, sp, n }; map[b + '|' + a] = { r, sp, n }; });
+  let html = '<div class="corr-grid" style="grid-template-columns:76px repeat(5,minmax(0,1fr))">';
+  html += '<div></div>' + els.map(e => `<div class="corr-head">${e.n}<small>${e.u}</small></div>`).join('');
+  els.forEach(a => {
+    html += `<div class="corr-label">${a.n}<small>${a.u}</small></div>`;
+    els.forEach(b => {
+      if (a.k === b.k) {
+        html += `<div class="corr-cell" style="background:rgba(239,68,68,.82);color:#fff">1.00</div>`;
+        return;
+      }
+      const rec = map[a.k + '|' + b.k];
+      if (!rec || rec.r === null || rec.r === undefined) {
+        html += `<div class="corr-cell empty" title="样本不足或未输出">·</div>`;
+      } else {
+        const t = Math.min(1, Math.abs(rec.r));
+        const rgb = rec.r >= 0 ? '239,68,68' : '37,99,235';
+        const bg = `rgba(${rgb},${(0.10 + 0.76 * t).toFixed(2)})`;
+        const fg = t > 0.6 ? '#fff' : '#0f172a';
+        html += `<div class="corr-cell" style="background:${bg};color:${fg}" data-ex="${a.k}" data-ey="${b.k}" data-r="${rec.r}" data-sp="${rec.sp}" data-n="${rec.n}">${fmt(rec.r, 2)}</div>`;
+      }
+    });
+  });
+  html += '</div><div class="corr-note">仅展示 ADS 输出的 6 组要素对（Pearson r）；空白表示成对样本不足或未纳入。悬停单元格可查看 Spearman ρ 与样本数。</div>';
+  $('#stCorr').innerHTML = html;
+  $$('#stCorr .corr-cell[data-ex]').forEach(cell => {
+    const a = CORR_ELS.find(e => e.k === cell.dataset.ex), b = CORR_ELS.find(e => e.k === cell.dataset.ey);
+    bindTip(cell, () => `<div class="tip-title">${a.n} × ${b.n}</div><div class="tip-grid">Pearson r = <b>${fmt(+cell.dataset.r, 3)}</b><br>Spearman ρ = <b>${fmt(+cell.dataset.sp, 3)}</b><br>成对样本 n = <b>${fmtInt(+cell.dataset.n)}</b></div>`);
+  });
+}
+function renderStationAnnual(sid) {
+  const a = D.annual[sid];
+  if (!a) { $('#stAnnual').innerHTML = '<div class="muted-box">暂无年度汇总数据</div>'; return; }
+  const labels = D.meta.years.map(String);
+  dualChart($('#stAnnual'), labels, a.p, a.t, {
+    w: 640, h: 268, barColor: '#bfdbfe', lineColor: '#f97316', barUnit: 'mm', lineUnit: '℃', lineDec: 1,
+    tip: i => `<div class="tip-title">${labels[i]} 年</div><div class="tip-grid">年平均气温 <b>${fmt(a.t[i], 2)}℃</b><br>年降水总量 <b>${fmt(a.p[i], 1)} mm</b><br>相对湿度 <b>${fmt(a.h[i], 1)}%</b> · 风速 <b>${fmt(a.w[i], 2)} m/s</b></div>`
+  });
+}
+function renderStationStats(sid) {
+  const st = D.stats[sid];
+  if (!st) { $('#stStats').innerHTML = '<div class="muted-box">暂无统计摘要</div>'; return; }
+  let html = `<div style="overflow-x:auto"><table class="tbl stat-tbl"><thead><tr><th>要素</th><th>均值</th><th>最大</th><th>最小</th><th>标准差</th><th>P05</th><th>P95</th><th>趋势/10a</th><th>n</th></tr></thead><tbody>`;
+  STAT_ORDER.forEach(k => {
+    const arr = st[k]; if (!arr) return;
+    const def = STAT_DEFS[k];
+    const tr = arr[8];
+    const trCls = tr === null || tr === undefined ? '' : (tr > 0 ? 'pos' : (tr < 0 ? 'neg' : ''));
+    const trTxt = tr === null || tr === undefined ? '—' : (tr > 0 ? '+' : '') + fmt(tr, 3);
+    html += `<tr><td><b>${def.n}</b><small>${def.u} · ${k}</small></td><td>${fmt(arr[0], def.dec)}</td><td>${fmt(arr[1], def.dec)}</td><td>${fmt(arr[2], def.dec)}</td><td>${fmt(arr[3], def.dec)}</td><td>${fmt(arr[5], def.dec)}</td><td>${fmt(arr[7], def.dec)}</td><td class="${trCls}">${trTxt}</td><td>${fmtInt(arr[9])}</td></tr>`;
+  });
+  html += '</tbody></table></div>';
+  $('#stStats').innerHTML = html;
+}
+function renderStationDaily(sid) {
+  const sm = D.sampled[sid];
+  const note = $('#stDailyNote');
+  if (!sm) {
+    note.textContent = '仅内嵌 6 个代表站';
+    $('#stDaily').innerHTML = `<div class="muted-box">当前站点未内嵌日序列抽样样例。可切换到以下代表站查看 LTTB 2000 点日气温曲线：<div class="quick-chips" style="justify-content:center;margin-top:10px">${D.featured.map(f => `<button class="chip" onclick="location.hash='#/station?id=${f.id}'">${f.alias}</button>`).join('')}</div></div>`;
+    return;
+  }
+  note.textContent = `LTTB ${fmtInt(sm.v.length)} 点 · 原始日序列 ${fmtInt(sm.nraw)} 天 · 全站平均相对误差 1.78%`;
+  drawLttb($('#stDaily'), sm);
+}
+function drawLttb(el, sm) {
+  const W = 1000, H = 270, ml = 48, mr = 16, mt = 16, mb = 30;
+  const vals = sm.v, n = vals.length;
+  const lo0 = Math.min(...vals), hi0 = Math.max(...vals);
+  const pad = (hi0 - lo0 || 1) * 0.1, lo = lo0 - pad, hi = hi0 + pad;
+  const x = i => ml + (W - ml - mr) * i / (n - 1);
+  const y = v => mt + (H - mt - mb) * (1 - (v - lo) / (hi - lo || 1));
+  const gid = 'lt' + (++chartUid);
+  const ticks = niceTicks(lo, hi, 4);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" id="lttbSvg">`;
+  s += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f97316" stop-opacity=".22"/><stop offset="1" stop-color="#f97316" stop-opacity="0"/></linearGradient></defs>`;
+  ticks.forEach(t => {
+    const yy = y(t);
+    s += `<line class="grid-line" x1="${ml}" y1="${yy}" x2="${W - mr}" y2="${yy}"/>`;
+    s += `<text class="axis-label" x="${ml - 8}" y="${yy + 3.5}" text-anchor="end">${fmt(t, 1)}℃</text>`;
+  });
+  s += `<line class="axis-line" x1="${ml}" y1="${H - mb}" x2="${W - mr}" y2="${H - mb}"/>`;
+  let line = '', area = '';
+  for (let i = 0; i < n; i++) {
+    const px = x(i).toFixed(1), py = y(vals[i]).toFixed(1);
+    line += (i ? ' L' : 'M') + px + ',' + py;
+  }
+  area = `M${x(0).toFixed(1)},${H - mb} L` + line.slice(1) + ` L${x(n - 1).toFixed(1)},${H - mb} Z`;
+  s += `<path d="${area}" fill="url(#${gid})"/>`;
+  s += `<path d="${line}" fill="none" stroke="#f97316" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+  let lastYear = '';
+  for (let i = 0; i < n; i++) {
+    const yr = sm.ts[i].slice(0, 4);
+    if (yr !== lastYear) {
+      s += `<text class="axis-label" x="${x(i).toFixed(1)}" y="${H - 10}" text-anchor="middle">${yr}</text>`;
+      s += `<line x1="${x(i).toFixed(1)}" y1="${mt}" x2="${x(i).toFixed(1)}" y2="${H - mb}" stroke="#e2e8f0" stroke-width="1"/>`;
+      lastYear = yr;
+    }
+  }
+  s += `<line id="lttbGuide" x1="0" y1="${mt}" x2="0" y2="${H - mb}" stroke="#0f172a" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
+  s += `<circle id="lttbDot" cx="0" cy="0" r="4.5" fill="#fff" stroke="#f97316" stroke-width="2.2" opacity="0"/>`;
+  s += `<rect id="lttbOverlay" class="hit" x="${ml}" y="${mt}" width="${W - ml - mr}" height="${H - mt - mb}"/>`;
+  s += '</svg>';
+  el.innerHTML = s;
+  const svg = $('#lttbSvg', el), overlay = $('#lttbOverlay', el), guide = $('#lttbGuide', el), dot = $('#lttbDot', el);
+  overlay.addEventListener('mousemove', ev => {
+    const rect = svg.getBoundingClientRect();
+    const xv = (ev.clientX - rect.left) / rect.width * W;
+    const idx = clamp(Math.round((xv - ml) / (W - ml - mr) * (n - 1)), 0, n - 1);
+    const px = x(idx), py = y(vals[idx]);
+    guide.setAttribute('x1', px); guide.setAttribute('x2', px); guide.setAttribute('opacity', '.55');
+    dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.setAttribute('opacity', '1');
+    moveTip(ev, `<div class="tip-title">${sm.ts[idx]}</div><div class="tip-grid">日平均气温 <b>${fmt(vals[idx], 2)}℃</b><br><span style="color:#94a3b8">抽样点 #${idx + 1} / ${fmtInt(n)}</span></div>`);
+  });
+  overlay.addEventListener('mouseleave', () => { guide.setAttribute('opacity', '0'); dot.setAttribute('opacity', '0'); hideTip(); });
+}
+
+/* ================= 全国趋势 ================= */
+function renderNational() {
+  const N = D.national;
+  const kpis = [
+    ['tone-amber', '多年平均气温', fmt(N.mean_temp, 2), '℃', '2015–2024 站点算术平均'],
+    ['tone-rose', '气温变化趋势', (N.trend_per_decade > 0 ? '+' : '') + fmt(N.trend_per_decade, 2), '℃/10a', '年度均值 OLS 线性趋势'],
+    ['tone-blue', '最暖年份', String(N.warmest.year), '', `年均温 ${fmt(N.warmest.val, 2)}℃`],
+    ['tone-teal', '最冷年份', String(N.coolest.year), '', `年均温 ${fmt(N.coolest.val, 2)}℃`]
+  ];
+  $('#natKpis').innerHTML = kpis.map(([tone, label, val, unit, note]) => `
+    <div class="kpi"><div class="kpi-ico ${tone}">${KICON.bolt}</div>
+      <div class="kpi-body"><div class="kpi-label">${label}</div><div class="kpi-val">${val}${unit ? `<small>${unit}</small>` : ''}</div><div class="kpi-note">${note}</div></div></div>`).join('');
+  $('#natTrendBadge').textContent = `线性趋势 ${N.trend_per_decade > 0 ? '+' : ''}${fmt(N.trend_per_decade, 2)} ℃/10a`;
+  lineChart($('#natTemp'), N.years.map(String), N.temp, {
+    w: 620, h: 280, color: '#f97316', area: true, trend: N.trend_line, dec: 2, unit: '℃', valueLabels: true, r: 3.3,
+    tip: i => `<div class="tip-title">${N.years[i]} 年</div><div class="tip-grid">年平均气温 <b>${fmt(N.temp[i], 2)}℃</b><br>距平（相对 10 年均值）<b>${N.anom[i] > 0 ? '+' : ''}${fmt(N.anom[i], 2)}℃</b><br>年降水量 <b>${fmt(N.precip[i], 1)} mm</b> · 湿度 <b>${fmt(N.rh[i], 1)}%</b></div>`
+  });
+  barChart($('#natPrecip'), N.years.map(y => String(y).slice(2)), N.precip, {
+    w: 620, h: 280, color: '#3b82f6', dec: 0, unit: '', barW: 32, lo: 0,
+    tip: i => `<div class="tip-title">${N.years[i]} 年</div><div class="tip-grid">站点平均年降水量 <b>${fmt(N.precip[i], 1)} mm</b><br><span style="color:#94a3b8">统计站点 ${N.precip_n ? N.precip_n[i] : 172} 个</span></div>`
+  });
+  // 省域热力图
+  $('#provHeatToggle').addEventListener('click', e => {
+    const b = e.target.closest('button[data-metric]'); if (!b) return;
+    state.provHeatMetric = b.dataset.metric;
+    $$('#provHeatToggle button').forEach(x => x.classList.toggle('active', x === b));
+    renderProvHeatGrid();
+  });
+  renderProvHeatGrid();
+  const topWarm = [...D.provHeat].filter(p => p.ta !== null).sort((a, b) => b.ta - a.ta).slice(0, 8);
+  const topWet = [...D.provHeat].filter(p => p.pa !== null).sort((a, b) => b.pa - a.pa).slice(0, 8);
+  const maxT = topWarm[0].ta, maxP = topWet[0].pa;
+  const provShort = n => n.replace(/特别行政区$/, '').replace(/(?:维吾尔|壮族|回族)?自治区$/, '').replace(/[省市]$/, '');
+  $('#natWarm').innerHTML = topWarm.map((p, i) => `<div class="rank-row"><span class="rname" title="${esc(p.name)}">${i + 1}. ${esc(provShort(p.name))}</span><div class="rank-bar"><i style="width:${Math.round(Math.max(p.ta, 0) / maxT * 100)}%;background:linear-gradient(90deg,#fdba74,#ea580c)"></i></div><span class="rnum">${fmt(p.ta, 1)}</span></div>`).join('');
+  $('#natWet').innerHTML = topWet.map((p, i) => `<div class="rank-row"><span class="rname" title="${esc(p.name)}">${i + 1}. ${esc(provShort(p.name))}</span><div class="rank-bar"><i style="width:${Math.round(p.pa / maxP * 100)}%;background:linear-gradient(90deg,#7dd3fc,#2563eb)"></i></div><span class="rnum">${fmt(p.pa, 0)}</span></div>`).join('');
+}
+function renderProvHeatGrid() {
+  const isTemp = state.provHeatMetric === 'temp';
+  const provs = [...D.provHeat].sort((a, b) => isTemp ? ((b.ta ?? -99) - (a.ta ?? -99)) : ((b.pa ?? -1) - (a.pa ?? -1)));
+  const stops = isTemp
+    ? [[0, '#2563eb'], [8, '#60a5fa'], [16, '#fde68a'], [24, '#fb923c'], [30, '#dc2626']]
+    : [[0, '#eff6ff'], [40, '#bae6fd'], [120, '#38bdf8'], [260, '#2563eb'], [500, '#1e3a8a']];
+  let html = '<div></div>' + Array.from({ length: 12 }, (_, i) => `<div class="heat-h">${i + 1}月</div>`).join('');
+  provs.forEach(p => {
+    html += `<div class="heat-p" title="${esc(p.name)}（${p.n} 站）">${esc(p.name)} <small>(${p.n})</small></div>`;
+    for (let m = 0; m < 12; m++) {
+      const v = isTemp ? p.temp[m] : p.precip[m];
+      const bg = v === null || v === undefined ? '#f8fafc' : colorAt(v, stops);
+      const dark = isTemp ? (v !== null && (v >= 24 || v <= 4)) : (v !== null && v >= 180);
+      html += `<div class="heat-cell" style="background:${bg};color:${dark ? '#fff' : 'rgba(15,23,42,.78)'}" data-p="${esc(p.name)}" data-m="${m}" data-t="${p.temp[m] ?? ''}" data-pr="${p.precip[m] ?? ''}">${v === null || v === undefined ? '' : fmt(v, 0)}</div>`;
+    }
+  });
+  $('#provHeat').innerHTML = html;
+  const a = stops[0][0], b = stops[stops.length - 1][0];
+  const labelA = isTemp ? `${a}℃` : `${a} mm`, labelB = isTemp ? `${b}℃+` : `${b} mm+`;
+  $('#provHeatLegend').innerHTML = `<span>${isTemp ? '月均温' : '月降水'}</span><span>${labelA}</span><div class="grad" style="background:${gradientCss(stops)}"></div><span>${labelB}</span><span style="margin-left:auto">格内为${isTemp ? '℃' : 'mm'}，悬停查看降水/气温</span>`;
+  $$('#provHeat .heat-cell').forEach(cell => {
+    bindTip(cell, () => {
+      const m = +cell.dataset.m;
+      return `<div class="tip-title">${esc(cell.dataset.p)} · ${m + 1} 月</div><div class="tip-grid">月均温 <b>${cell.dataset.t !== '' ? fmt(+cell.dataset.t, 1) + '℃' : '—'}</b><br>月降水 <b>${cell.dataset.pr !== '' ? fmt(+cell.dataset.pr, 1) + ' mm' : '—'}</b></div>`;
+    });
+  });
+}
+
+/* ================= 极值榜单 ================= */
+function renderExtremes() {
+  if (!state.extKey) state.extKey = D.extremes[0].key;
+  $('#exTabs').innerHTML = D.extremes.map(c => `<button class="chip ${c.key === state.extKey ? 'active' : ''}" data-key="${c.key}">${c.label}</button>`).join('');
+  $('#exTabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-key]'); if (!b) return;
+    state.extKey = b.dataset.key;
+    $$('#exTabs .chip').forEach(x => x.classList.toggle('active', x === b));
+    drawExtreme();
+  });
+  drawExtreme();
+}
+function drawExtreme() {
+  const cat = D.extremes.find(c => c.key === state.extKey) || D.extremes[0];
+  const items = cat.items;
+  const top3 = items.slice(0, 3), rest = items.slice(3);
+  const maxAbs = Math.max(...items.map(i => Math.abs(i.val))) || 1;
+  let html = `<div class="ex-podium">` + top3.map(r => `
+    <div class="podium rank${r.rank}">
+      <div class="podium-top"><span class="medal">NO.${r.rank}</span><span class="podium-date">${esc(r.time)}</span></div>
+      <div class="podium-val">${fmt(r.val, cat.dec)}<small>${cat.unit}</small></div>
+      <div class="podium-name" title="${esc(r.name)}">${esc(r.name)}</div>
+      <div class="podium-prov">${esc(r.prov)} · ${r.id}</div>
+    </div>`).join('') + `</div>`;
+  html += `<div class="card ex-card">
+    <div class="card-head"><div><h3>${cat.label} · 第 4–10 名</h3><p class="sub">ads_extremes 预聚合 · 每站极值再取全局 TOP 10 · 仅原始观测（is_imputed = 0）</p></div><span class="badge">${items.length} 条</span></div>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>排名</th><th>站点</th><th>省级行政区</th><th>观测日期</th><th>数值</th></tr></thead><tbody>`;
+  rest.forEach(r => {
+    const w = Math.max(4, Math.round(Math.abs(r.val) / maxAbs * 100));
+    html += `<tr><td>${r.rank}</td><td><b>${esc(r.name)}</b><small>${r.id}</small></td><td>${esc(r.prov)}</td><td>${esc(r.time)}</td><td><div class="ex-val"><b>${fmt(r.val, cat.dec)} ${cat.unit}</b><div class="ex-bar" style="width:${w}%"></div></div></td></tr>`;
+  });
+  html += `</tbody></table></div></div>`;
+  $('#exContent').innerHTML = html;
+}
+
+/* ================= 数据质量 ================= */
+function renderQuality() {
+  const c = D.clean;
+  const kpis = [
+    ['tone-blue', KICON.db, '原始解析记录', fmtInt(c.rows_parsed), '行', 'ISD 2,999 个文件 + GHCN 175 站'],
+    ['tone-teal', KICON.layers, '去重后明细', fmtInt(c.rows_dedup), '行', `去除重复 ${fmtInt(c.duplicates_removed)} 行`],
+    ['tone-violet', KICON.bolt, '短缺口插补', fmtInt(c.rows_imputed), '行', `占最终记录 ${c.imputed_pct}% · 仅 ≤3h`],
+    ['tone-amber', KICON.check, '交叉校验最大绝对差', '4.885e-13', '', `${D.validation.checks} 项指标 · 容差 1e-6 · 通过`]
+  ];
+  $('#qlKpis').innerHTML = kpis.map(([tone, ic, label, val, unit, note]) => `
+    <div class="kpi"><div class="kpi-ico ${tone}">${ic}</div>
+      <div class="kpi-body"><div class="kpi-label">${label}</div><div class="kpi-val">${val}${unit ? `<small>${unit}</small>` : ''}</div><div class="kpi-note">${note}</div></div></div>`).join('');
+  // 前后有效率
+  $('#qlValid').innerHTML = '<div class="vbars">' + VAL_INFO.map(([k, name, rawKey]) => {
+    const after = c.valid_after[k];
+    const raw = rawKey && D.profile.elements && D.profile.elements[rawKey] ? D.profile.elements[rawKey].valid_pct : null;
+    return `<div class="vrow"><div class="vlabel">${name}</div>
+      <div class="vtrack ${after < 95 ? 'low' : ''}"><div class="vbefore" style="width:${raw ?? 0}%"></div><div class="vafter" style="width:${after}%"></div><div class="vtarget"></div></div>
+      <div class="vval"><b>${pct(after, 2)}</b><span>${raw !== null ? '原始 ' + pct(raw, 2) : '原始 —'}</span></div></div>`;
+  }).join('') + '</div>';
+  // 插补字段
+  const impLabels = { slp_hpa: '海平面气压', vis_km: '能见度', wind_speed_ms: '风速', rh_pct: '相对湿度', dew_c: '露点', temp_c: '气温', precip_period_mm: '降水', wind_dir_deg: '风向' };
+  const imp = Object.entries(c.imputed_by_field).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const impMax = imp.length ? imp[0][1] : 1;
+  $('#qlImpute').innerHTML = imp.slice(0, 6).map(([k, v]) => `
+    <div class="hbar-row"><span class="hname">${impLabels[k] || k}</span>
+      <div class="htrack"><i style="width:${(v / impMax * 100).toFixed(1)}%"></i></div>
+      <span class="hnum">${fmtInt(v)}</span></div>`).join('') +
+    `<div class="rank-note">合计 ${fmtInt(c.rows_imputed)} 行（${c.imputed_pct}%）；降水与风向按规则不插补（0 条）。插补仅填补 ≤3h 短缺口，>3h 保留 NULL。</div>`;
+  // LTTB
+  const L = D.lttb;
+  $('#qlLttbKpi').innerHTML = `
+    <span>默认阈值<b>${L.threshold} 点</b></span>
+    <span>平均相对误差<b>${pct(L.relative_rmse_vs_range_mean * 100, 2)}</b></span>
+    <span>P95 相对误差<b>${pct(L.relative_rmse_vs_range_p95 * 100, 2)}</b></span>
+    <span>RMSE<b>${fmt(L.rmse_mean_c, 3)}℃</b></span>
+    <span>等间隔基线<b>${pct(L.even_sampling_rel_vs_range_mean * 100, 2)}</b></span>`;
+  drawLttbCurve($('#qlLttb'));
+  $('#qlLttbLegend').innerHTML = `<span><i style="background:#0d9488"></i>平均相对误差</span><span><i style="background:#f59e0b"></i>P95 相对误差</span><span><i style="background:#e11d48"></i>2% 目标</span><span><i style="background:#94a3b8"></i>等间隔基线 2.56%</span>`;
+  // 规则
+  $('#qlRules').innerHTML = `<table class="tbl rule-tbl"><thead><tr><th>规则</th><th>判定</th><th>处置</th><th>实测命中</th></tr></thead><tbody>
+    <tr><td>源 QC</td><td>温度/露点/气压/风/能见度质量码 2–8 或 9</td><td>字段置空</td><td class="hit">73,932 行</td></tr>
+    <tr><td>AA1 特例</td><td>仅深度哨兵 9999 判缺测，不按质量码 3/9 置空</td><td>保留有效降水</td><td class="hit">—</td></tr>
+    <tr><td>R01 物理界限</td><td>超出配置 bounds 闭区间</td><td>置空并 qc_flag=2</td><td class="hit">6,498 行<br><small style="font-weight:400;color:#64748b">降水 6,352 / 露点 146</small></td></tr>
+    <tr><td>R02 露点 ≤ 气温</td><td>dew_c &gt; temp_c + 0.5℃</td><td>露点置空</td><td class="hit">0</td></tr>
+    <tr><td>R03 气温跳变</td><td>间隔 ≤3h 且 |ΔT| &gt; 15℃</td><td>保留并标可疑 qc_flag=1</td><td class="hit">1 字段次</td></tr>
+    <tr><td>R05 冻结值</td><td>气温连续 ≥4 次相同且跨度 ≥24h</td><td>保留并标可疑 qc_flag=1</td><td class="hit">42,292 字段次<br><small style="font-weight:400;color:#64748b">42,260 行</small></td></tr>
+    <tr><td>短缺口插补</td><td>缺口 ≤3h 线性插值；降水 / 风向不插补</td><td>记录 is_imputed 与 imputed_fields</td><td class="hit">1,727,984 行<br><small style="font-weight:400;color:#64748b">占 ${c.imputed_pct}%</small></td></tr>
+  </tbody></table>`;
+  // 局限
+  const limits = [
+    ['数据规模低于原估算', '开题按“300 站 × 10 年逐时”估算约 2,600 万条、目标 ≥2,000 万条；实际中国站以 3h/6h 报文为主，原始 12,174,997 行、清洗后 11,672,300 行，需如实说明而不沿用 2,000 万条表述。'],
+    ['海平面气压有效率 72.46%', '多数站点长期不报 SLP 或为哨兵值，无法用 ≤3h 短缺口插补补全，未达 95% 目标；属于源数据可用性问题，前端应提示覆盖率而非把缺测当 0。'],
+    ['LTTB 尾部误差略超 2%', '365 点时平均相对误差 6.94% 不达标；提高到 2,000 点后平均 1.78% 达标，但 P95 为 2.25%，且在强噪声日序列上相对等间隔抽样（2.56%）优势有限，应结合月/年聚合按需加载。'],
+    ['源数据缺口', 'ISD 2015 年 1 站文件 404；GHCN 匹配 175 站中 173 个不同站文件；GHCN AWND 全空；AA1 质量码 3/9 有有效降水，仅按 9999 判缺。'],
+    ['“逐时”表名语义', 'dwd_obs_hourly 存储每条观测报文（3h/6h/半小时），并非每站每小时都有记录；日均值按有效观测算术平均并输出 obs_count 供完整度参考。']
+  ];
+  $('#qlLimits').innerHTML = limits.map(([t, d]) => `<li><b>${t}</b>${d}</li>`).join('');
+  const v = D.validation;
+  const verify = [
+    ['交叉校验通过', `DuckDB SQL 与 pandas/numpy 两套实现，抽取 ${v.sample_stations.length} 站 × ${v.checks} 项指标，最大绝对差 ${v.max_abs_diff.toExponential(3)}，容差 ${v.tolerance}。`],
+    ['GHCN-Daily 解析', `匹配 ${D.ghcn.matched_stations} 站、${fmtInt(D.ghcn.rows)} 行日值；PRCP 有效 ${fmtInt(D.ghcn.nonnull.prcp_mm)} 条，AWND 全空。`],
+    ['MySQL 入库', `weather_dw 共 12 张表：DWD 11,672,300 行（10 个年度分区）+ DWS 1,120,946 行 + ADS 1,831,095 行 + DIM 300 行。`],
+    ['Redis 缓存', `状态 ${D.redis.status}，写入 ${fmtInt(D.redis.keys_written)} 个键（dbsize=${fmtInt(D.redis.redis_dbsize)}），TTL ${fmtInt(D.redis.ttl)} 秒；不可用时自动降级导出样例。`],
+    ['单元测试与报告', '清洗/LTTB 单元测试 6 项全部通过；实践报告 PDF 10 页、图表 7 张、接口样例 7 个。']
+  ];
+  $('#qlVerify').innerHTML = verify.map(([t, d]) => `<div class="verify-item"><span class="vok">✓</span><div><b>${t}</b><small>${d}</small></div></div>`).join('');
+}
+function drawLttbCurve(el) {
+  const curve = D.lttb.threshold_curve;
+  const keys = Object.keys(curve).sort((a, b) => +a - +b);
+  const mean = keys.map(k => curve[k].rel_rmse_vs_range_mean * 100);
+  const p95 = keys.map(k => curve[k].rel_rmse_vs_range_p95 * 100);
+  const W = 640, H = 280, ml = 44, mr = 18, mt = 22, mb = 36;
+  const lo = 0, hi = Math.max(10, Math.ceil(Math.max(...p95) + 0.5));
+  const n = keys.length;
+  const x = i => ml + (W - ml - mr) * (n === 1 ? 0.5 : i / (n - 1));
+  const y = v => mt + (H - mt - mb) * (1 - (v - lo) / (hi - lo || 1));
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  niceTicks(lo, hi, 5).forEach(t => {
+    const yy = y(t);
+    s += `<line class="grid-line" x1="${ml}" y1="${yy}" x2="${W - mr}" y2="${yy}"/>`;
+    s += `<text class="axis-label" x="${ml - 8}" y="${yy + 3.5}" text-anchor="end">${fmt(t, 0)}%</text>`;
+  });
+  s += `<line class="axis-line" x1="${ml}" y1="${H - mb}" x2="${W - mr}" y2="${H - mb}"/>`;
+  // 2% target & even baseline
+  const y2 = y(2);
+  s += `<line x1="${ml}" y1="${y2}" x2="${W - mr}" y2="${y2}" stroke="#e11d48" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  s += `<text x="${W - mr}" y="${y2 - 5}" text-anchor="end" font-size="10" fill="#e11d48" font-weight="600">2% 目标线</text>`;
+  const yEven = y(D.lttb.even_sampling_rel_vs_range_mean * 100);
+  s += `<line x1="${ml}" y1="${yEven}" x2="${W - mr}" y2="${yEven}" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="2 4"/>`;
+  s += `<text x="${ml + 4}" y="${yEven - 4}" font-size="9.5" fill="#64748b">等间隔抽样基线 ${fmt(D.lttb.even_sampling_rel_vs_range_mean * 100, 2)}%</text>`;
+  const pathOf = arr => arr.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' L');
+  s += `<path d="M${pathOf(p95)}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`;
+  s += `<path d="M${pathOf(mean)}" fill="none" stroke="#0d9488" stroke-width="2.6" stroke-linecap="round"/>`;
+  keys.forEach((k, i) => {
+    s += `<circle cx="${x(i).toFixed(1)}" cy="${y(p95[i]).toFixed(1)}" r="3.2" fill="#fff" stroke="#f59e0b" stroke-width="2"/>`;
+    s += `<circle cx="${x(i).toFixed(1)}" cy="${y(mean[i]).toFixed(1)}" r="3.5" fill="#fff" stroke="#0d9488" stroke-width="2.2"/>`;
+    s += `<text class="axis-label" x="${x(i)}" y="${H - 11}" text-anchor="middle">${k}</text>`;
+    if (i === 0 || i === n - 1) {
+      s += `<text x="${x(i)}" y="${(y(mean[i]) - 9).toFixed(1)}" text-anchor="${i === 0 ? 'start' : 'end'}" font-size="10" font-weight="700" fill="#0f766e">${fmt(mean[i], 2)}%</text>`;
+    }
+  });
+  const tips = keys.map((k, i) => `<div class="tip-title">${k} 点</div><div class="tip-grid">平均相对误差 <b>${fmt(mean[i], 2)}%</b><br>P95 相对误差 <b>${fmt(p95[i], 2)}%</b></div>`);
+  keys.forEach((k, i) => {
+    s += `<rect class="hit" data-i="${i}" x="${ml + (W - ml - mr) * Math.max(0, i - 0.5) / Math.max(1, n - 1)}" y="${mt}" width="${(W - ml - mr) / Math.max(1, n - 1)}" height="${H - mt - mb}"/>`;
+  });
+  s += '</svg>';
+  el.innerHTML = s;
+  bindChartTips(el, tips);
+}
+
+/* ================= 接口与交付 ================= */
+const API_ROWS = [
+  ['GET', '/api/map/stations', 'ads_map_station_point', '全国站点地图点位（默认全量 300 站；样例截取前 30 站）', 'map_stations.json'],
+  ['GET', '/api/station/{station_id}/heatmap', 'ads_heatmap_station_month', '站点 × 12 月气候态（气温 / 降水 / 相对湿度）', 'heatmap_58457099999.json'],
+  ['GET', '/api/station/{station_id}/stats', 'ads_stats_summary', '要素统计摘要（均值、极值、分位数、趋势）', 'stats_58457099999.json'],
+  ['GET', '/api/station/{station_id}/correlation', 'ads_correlation', '多要素 Pearson / Spearman 相关', 'correlation_58457099999.json'],
+  ['GET', '/api/station/{station_id}/trend?element=temp_c&granularity=daily&mode=sampled', 'ads_trend_sampled / ads_trend_series', '折线序列；sampled 返回 LTTB 抽样（≤2000 点），full 返回原始日/月/年序列', 'trend_sampled_58457099999_temp_c.json'],
+  ['GET', '/api/extremes?element=temp_c&type=max&limit=10', 'ads_extremes + dim_station', '极值排行榜', 'extremes_top10_temp_max.json'],
+  ['GET', '/api/provinces', 'dim_station / ads_map_station_point', '省级行政区站点数汇总', 'provinces.json'],
+  ['GET', '/api/geo/provinces', '静态 GeoJSON', '省级地图底图；由 raw/geo/china_provinces.json 简化后随前端发布', null]
+];
+function renderApi() {
+  let html = `<thead><tr><th>方法</th><th>路径</th><th>数据来源</th><th>说明</th><th>样例</th></tr></thead><tbody>`;
+  API_ROWS.forEach(([m, p, tbl, desc, sample]) => {
+    const [base, qs] = p.split('?');
+    const pathHtml = `<code class="ep">${esc(base)}${qs ? `<span class="epq">?${esc(qs)}</span>` : ''}</code>`;
+    html += `<tr><td><span class="method">${m}</span></td><td>${pathHtml}</td><td><code>${esc(tbl)}</code></td><td>${desc}</td><td>${sample ? `<button class="btn line sm" onclick="openSample('${sample}')">查看样例</button>` : '<span style="color:#94a3b8">—</span>'}</td></tr>`;
+  });
+  html += '</tbody>';
+  $('#apiTable').innerHTML = html;
+
+  const redisRows = [
+    ['wx:ads:map', '全国站点点位 JSON（一次取回）'],
+    ['wx:ads:heatmap:{station_id}', '月气候态 12 项'],
+    ['wx:ads:stats:{station_id}', '统计摘要'],
+    ['wx:ads:corr:{station_id}', 'Pearson / Spearman 相关'],
+    ['wx:ads:trend:{station_id}:{element}:{granularity}', '月 / 年完整序列（按需回源）'],
+    ['wx:ads:sampled:{station_id}', 'LTTB 抽样序列（≤2000 点）']
+  ];
+  $('#apiRedis').innerHTML = `<table class="tbl" style="text-align:left"><thead><tr><th>键模式</th><th>内容</th></tr></thead><tbody>` +
+    redisRows.map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td style="text-align:left;white-space:normal">${v}</td></tr>`).join('') +
+    `</tbody></table><div class="rank-note">TTL 86,400 秒；当前本地 Redis 写入 ${fmtInt(D.redis.keys_written)} 个键，dbsize = ${fmtInt(D.redis.redis_dbsize)}。</div>`;
+
+  const layerColor = { dim_station: '#64748b', dwd_obs_hourly: '#2563eb' };
+  const dbc = D.mysql.db_counts;
+  const order = ['dim_station', 'dwd_obs_hourly', 'dws_daily_station', 'dws_monthly_station', 'dws_annual_station', 'ads_map_station_point', 'ads_heatmap_station_month', 'ads_stats_summary', 'ads_correlation', 'ads_extremes', 'ads_trend_series', 'ads_trend_sampled'];
+  $('#apiMysql').innerHTML = order.filter(k => k in dbc).map(k => {
+    const tag = k.startsWith('dim') ? ['DIM', '#64748b'] : k.startsWith('dwd') ? ['DWD', '#2563eb'] : k.startsWith('dws') ? ['DWS', '#0d9488'] : ['ADS', '#d97706'];
+    return `<div class="db-row"><span class="db-tag" style="background:${tag[1]}">${tag[0]}</span><span class="dname" title="${k}">${k}</span><span class="dnum">${fmtInt(dbc[k])}</span></div>`;
+  }).join('');
+
+  const deliverables = [
+    ['实践报告 PDF', '10 页 · 7 张图 · 质量与 LTTB 分析', 'docs/实践报告.pdf', null],
+    ['数据质量报告', '口径、清洗指标、LTTB 与已知局限', 'docs/quality_report.md', null],
+    ['数据字典', 'DIM / DWD / DWS / ADS 字段、单位与口径', 'docs/data_dictionary.md', null],
+    ['统计口径定义', '后端 Java 实现的唯一公式来源', 'docs/stats_definitions.md', null],
+    ['接口与缓存设计', '8 个接口 + Redis 键规范 + 图表映射', 'docs/interface_design.md', null],
+    ['接口 JSON 样例', '7 个真实 ADS 导出样例（可点击查看）', 'data/samples/*.json', null],
+    ['代码仓库', 'Python 全流程 + SQL DDL + 单元测试 + 复现脚本', 'github.com/4u3oO/weather-data-pipeline', D.meta.repo],
+    ['一键复现脚本', '采集 → 探查 → 清洗 → 统计 → 入库 → 缓存 → 报告', 'scripts/run_all.ps1', null]
+  ];
+  $('#apiDeliver').innerHTML = deliverables.map(([t, d, code, url]) => {
+    const inner = `<b>${t}</b><span>${d}</span><code>${esc(code)}</code>`;
+    return url ? `<a class="deliver" href="${url}" target="_blank" rel="noopener">${inner}</a>` : `<div class="deliver">${inner}</div>`;
+  }).join('');
+}
+
+/* ================= 弹窗 ================= */
+function openSample(name) {
+  const data = D.samples[name];
+  if (!data) { alert('未找到样例：' + name); return; }
+  const text = JSON.stringify(data, null, 2);
+  $('#modalTitle').textContent = name;
+  $('#modalSub').textContent = `application/json · ${(new Blob([text]).size / 1024).toFixed(1)} KB`;
+  $('#modalCode').textContent = text;
+  $('#modal').classList.add('show');
+  $('#modal').setAttribute('aria-hidden', 'false');
+  $('#modalCopy').textContent = '复制 JSON';
+}
+function closeModal() {
+  $('#modal').classList.remove('show');
+  $('#modal').setAttribute('aria-hidden', 'true');
+}
+
+/* ================= 初始化 ================= */
+function init() {
+  $('#sideGenerated').textContent = '生成于 ' + D.meta.generated_at;
+  $('#footGen').textContent = D.meta.generated_at;
+  // 顶部快速跳转站点
+  const groups = {};
+  D.stations.forEach(s => { (groups[s.prov] = groups[s.prov] || []).push(s); });
+  let gHtml = '<option value="">快速跳转站点…</option>';
+  Object.keys(groups).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN')).forEach(p => {
+    gHtml += `<optgroup label="${esc(p)}">` + groups[p].map(s => `<option value="${s.id}">${esc(s.name)} · ${esc(s.prov)}</option>`).join('') + '</optgroup>';
+  });
+  $('#globalStation').innerHTML = gHtml;
+  $('#globalStation').addEventListener('change', e => {
+    if (!e.target.value) return;
+    location.hash = '#/station?id=' + e.target.value;
+  });
+
+  renderOverview();
+  initStationControls();
+  initMap();
+  renderNational();
+  renderExtremes();
+  renderQuality();
+  renderApi();
+
+  window.addEventListener('hashchange', route);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+  $('#menuBtn').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+  $$('#nav a').forEach(a => a.addEventListener('click', () => $('#sidebar').classList.remove('open')));
+  $('#modalClose').addEventListener('click', closeModal);
+  $('#modal').addEventListener('click', e => { if (e.target === $('#modal')) closeModal(); });
+  $('#modalCopy').addEventListener('click', () => {
+    const text = $('#modalCode').textContent;
+    const btn = $('#modalCopy');
+    const done = () => { btn.textContent = '已复制'; setTimeout(() => { btn.textContent = '复制 JSON'; }, 1600); };
+    const fallback = () => {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) { done(); return; }
+      btn.textContent = '已全选，请按 Ctrl+C';
+      setTimeout(() => { btn.textContent = '复制 JSON'; }, 2600);
+      const code = $('#modalCode'); const range = document.createRange(); range.selectNodeContents(code);
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fallback);
+    } else fallback();
+  });
+  route();
+}
+init();
+</script>
+</body>
+</html>
